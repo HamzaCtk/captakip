@@ -11,15 +11,17 @@ Selçuk Üniversitesi Teknoloji Fakültesi Bilgisayar Mühendisliği Bölümü'n
 | Modül | Durum | Açıklama |
 |---|---|---|
 | Kimlik ve roller | ✅ | Koordinatör, öğrenci, bölüm başkanı (salt okunur). 5 hatalı denemede 15 dk kilit; ilk girişte zorunlu şifre değişimi. |
-| Öğrenci ve program kaydı | ✅ | ÇAP/YDP kaydı, ders kataloğu, EEM → BM ÇAP protokolü (135 AKTS), öğrenci kartı |
-| Onay mekanizması | ✅ | Öğrencinin girdiği ders, dönem kaydı ve not koordinatör onayına düşer. Onaylanan kayıt kilitlenir; red ve iptal gerekçeyle yapılır. |
-| Belge yönetimi | ✅ | Güvenli dosya yükleme (içerik doğrulama, JavaScript içeren PDF reddi), sürümleme, belge isteği |
-| Kural motoru ve uyarılar | ✅ | Yönerge şartları (GANO sınırı, iki dönem ders almama, azami süre, YDP asgari yük…) otomatik denetlenir. Sürümlü kural ayarları vardır. |
-| Kurul kararları | ✅ | Dondurma, mezuniyet, sertifika, kayıt silme ve ayrılma kararları karar yazısı dayanak gösterilerek işlenir. |
-| Mesajlaşma ve bildirim | ✅ | Öğrenci–koordinatör yazışması (ekli), sistem içi bildirimler |
-| Geçmiş veri aktarımı | ✅ | CSV ile toplu aktarım: önce önizleme, sonra ya hep ya hiç uygulama. Sütun eşlemesi OBİS dökümlerine hazır. |
-| İşlem kaydı | ✅ | Bütün işlemler değiştirilemez bir işlem kaydına yazılır (veritabanı tetikleyicileriyle korunur). |
-| Güvenlik testleri | ✅ | 198 otomatik test (güvenlik paketi dahil), OWASP ZAP taraması: `docs/guvenlik/` |
+| Öğrenci ve program kaydı | ✅ | Kabul edilmiş öğrencinin ÇAP/YDP kaydı (başvuru değerlendirmesi sistem dışında). EEM → BM ÇAP protokolü (28 kalem, 135 AKTS), seçmeli yuvalar, dipnotlu özel şartlar. |
+| Ders takibi | ✅ | Her deneme ayrı satır; tamamlanan/kalan ders ve AKTS özeti; koordinatörün gerekçeli ekleme, çıkarma ve muafiyeti; ders kataloğu düzenleme. |
+| Onay mekanizması | ✅ | Öğrencinin girdiği ders, dönem kaydı, not ve belge onaya düşer. Onaylanan kayıt kilitlenir; ret, iptal ve düzeltme gerekçeyle yapılır. Hiçbir kayıt silinmez. |
+| Kural motoru ve uyarılar | ✅ | Yönerge eşikleri koda gömülü değil: her eşik **yönerge maddesiyle birlikte** sürümlü saklanır. Geçmiş değerlendirmeler donmuştur, yeni sürüm onları yeniden yazmaz. |
+| Belge yönetimi | ✅ | Güvenli yükleme (içerik doğrulama, zararlı PDF reddi), sürüm ve arşiv, belge isteği, dönem sonu transkript zorunluluğu. |
+| Mesajlaşma ve bildirim | ✅ | Kalıcı öğrenci–koordinatör yazışması (ekli), yeni mesaj ve olay bildirimleri. |
+| Kurul kararları | ✅ | Dondurma, mezuniyet, sertifika, kayıt silme, ayrılma; karar yazısı dayanak gösterilerek işlenir. Sistem uyarır, kararı koordinatör işler. |
+| Form çıktıları | ✅ | Ders Kayıt Formu (FORM01), Kabul ve Ders Protokol Formu, Özel Şartlı Ders Muafiyeti Formu, not durum belgesi, kurul kararı bilgi formu. |
+| İşlem kaydı | ✅ | Kim, ne zaman, neyi, eski ve yeni değeriyle; değiştirilemez (veritabanı tetikleyicileri). Koordinatör ve bölüm başkanı süzerek görür, CSV indirir. |
+| Geçmiş veri aktarımı | ✅ | Geriye dönük tek tek giriş ve CSV ile toplu aktarım (önizleme, sonra ya hep ya hiç). |
+| Güvenlik testleri | ✅ | 225 otomatik test (24'ü güvenlik paketi), OWASP ZAP taraması: `docs/guvenlik/` |
 | OBİS entegrasyonu | ⏳ | Veri kaynağı alanı ve aktarım altyapısı hazır; bağlantı sonraki aşamada. |
 
 ## Teknoloji
@@ -45,6 +47,8 @@ Kurulum adımları `CANLIYA_ALMA.md` dosyasında. Canlı sitenin adresi ve test 
 
 ## Belgeler
 
-- `docs/guvenlik/Guvenlik_ve_Tasarim_Raporu.pdf`: güvenlik testleri, OWASP Top 10 eşlemesi, mimari
-- `docs/Demo_Senaryosu.pdf`: sunum akışı
+- **`docs/Tasarim_Aciklamasi.pdf`** (kaynağı `docs/TASARIM_ACIKLAMASI.md`): mimari, veri modeli, yönerge kuralları ve görülen çelişkiler, yapılan testler, güvenlik önlemleri
+- `docs/guvenlik/`: güvenlik testleri ayrıntısı ve OWASP ZAP raporları
+- `DEMO_SENARYOSU.md`: sunum akışı
+- `KURULUM.md`: yerel kurulum · `CANLIYA_ALMA.md`: Render + Neon kurulumu
 - `PROJE_DURUMU.md`: geliştirme adımları ve teknik ayrıntılar

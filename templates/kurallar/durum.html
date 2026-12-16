@@ -62,12 +62,13 @@
     {% if koordinator and program.durum == "AKTIF" or koordinator and program.durum == "DONDURULDU" %}<a class="dugme kucuk-dugme" href="{% url 'karar_isle' ogrenci.ogrenci_no %}">+ Kurul kararı işle</a>{% endif %}
   </div>
   <table class="tablo">
-    <thead><tr><th>Tarih / Sayı</th><th>Tür</th><th>Kurul</th><th>Gerekçe</th><th>Dayanak</th></tr></thead>
+    <thead><tr><th>Tarih / Sayı</th><th>Tür</th><th>Kurul</th><th>Gerekçe</th><th>Dayanak</th><th>Çıktı</th></tr></thead>
     <tbody>
     {% for k in kararlar %}
       <tr><td class="tek-satir">{{ k.karar_tarihi|date:"d.m.Y" }}<br><small class="soluk">{{ k.karar_sayisi }}</small></td><td>{{ k.get_tur_display }}</td><td class="kucuk">{{ k.kurul }}</td><td class="kucuk">{{ k.gerekce }}</td>
-        <td class="kucuk">{% if k.dayanak_belge %}<a href="{% url 'belge_indir' ogrenci.ogrenci_no k.dayanak_belge.pk %}">{{ k.dayanak_belge.orijinal_ad|truncatechars:28 }}</a>{% else %}—{% endif %}</td></tr>
-    {% empty %}<tr><td colspan="5" class="bos">İşlenmiş karar yok.</td></tr>{% endfor %}
+        <td class="kucuk">{% if k.dayanak_belge %}<a href="{% url 'belge_indir' ogrenci.ogrenci_no k.dayanak_belge.pk %}">{{ k.dayanak_belge.orijinal_ad|truncatechars:28 }}</a>{% else %}—{% endif %}</td>
+        <td class="kucuk"><a href="{% url 'form_karar' ogrenci.ogrenci_no k.pk %}">Bilgi formu</a></td></tr>
+    {% empty %}<tr><td colspan="6" class="bos">İşlenmiş karar yok.</td></tr>{% endfor %}
     </tbody>
   </table>
 </section>
@@ -90,7 +91,7 @@
     <p class="soluk kucuk">Her değerlendirme, kullandığı kural sürümü ve o anki verilerle donmuş olarak saklanır.</p>
     <ul class="gecmis">
     {% for d in degerlendirmeler %}
-      <li><strong>{{ d.tetikleyen }}</strong><span>{{ d.sonuc|length }} bulgu · {{ d.surum.ad|truncatechars:40 }}</span><span class="soluk">{{ d.zaman|date:"d.m.Y H:i" }} · {{ d.yapan.username|default:"sistem" }}</span></li>
+      <li><strong>{{ d.tetikleyen }}</strong><span>{{ d.sonuc|length }} bulgu · {{ d.surum.ad|truncatechars:60 }}</span><span class="soluk">{{ d.zaman|date:"d.m.Y H:i" }} · {{ d.yapan.username|default:"sistem" }}</span></li>
     {% empty %}<li class="soluk">Henüz değerlendirme yok.</li>{% endfor %}
     </ul>
   </section>

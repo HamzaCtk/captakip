@@ -8,9 +8,19 @@
   <div class="ozet-kutu"><strong>{{ ozet.tamamlanan }} / {{ ozet.toplam }}</strong><span>Tamamlanan AKTS</span>
     <progress class="ilerleme" max="100" value="{{ yuzde }}">%{{ yuzde }}</progress></div>
   <div class="ozet-kutu"><strong>{{ ozet.kalan }}</strong><span>Kalan AKTS</span></div>
+  <div class="ozet-kutu"><strong>{{ ders_ozeti.tamamlanan }} / {{ ders_ozeti.toplam }}</strong><span>Tamamlanan ders · kalan {{ ders_ozeti.kalan }}</span></div>
   <div class="ozet-kutu{% if bekleyen %} uyari{% endif %}"><strong>{{ bekleyen }}</strong><span>Onay bekleyen kayıt</span></div>
-  <div class="ozet-kutu"><strong>{{ dersler|length }}</strong><span>Listedeki ders</span></div>
 </div>
+
+{% if program %}
+<nav class="formlar" aria-label="Form çıktıları">
+  <span class="soluk kucuk">Form çıktıları:</span>
+  <a href="{% url 'form_ders_kayit' ogrenci.ogrenci_no %}">{% if program.tur == "CAP" %}Ders Kayıt Formu (FORM01){% else %}Yan Dal Ders Kayıt Formu{% endif %}</a>
+  <a href="{% url 'form_protokol' ogrenci.ogrenci_no %}">Kabul ve Ders Protokol Formu</a>
+  <a href="{% url 'form_muafiyet' ogrenci.ogrenci_no %}">Özel Şartlı Ders Muafiyeti Formu</a>
+  <a href="{% url 'form_not_belgesi' ogrenci.ogrenci_no %}">Not durum belgesi</a>
+</nav>
+{% endif %}
 
 {% if acik_uyarilar %}
 <section class="kart uyari-ozeti">
@@ -35,10 +45,10 @@
     <tbody>
     {% for d in dersler %}
       <tr class="ders-satiri{% if not d.ders %} slot{% endif %}{% if d.onay_durumu == 'BEKLIYOR' %} bekleyen{% endif %}">
-        <td>{% if d.ders %}{{ d.ders.kod }}{% else %}<span class="soluk">slot</span>{% endif %}</td>
+        <td>{% if d.ders %}{{ d.ders.kod }}{% else %}<span class="soluk kucuk">Seçmeli</span>{% endif %}</td>
         <td>{{ d.gorunen_ad }}
           {% if d.doldurdugu_slot_id %}<span class="soluk kucuk">({{ d.slot_aciklama|default:"seçmeli" }})</span>{% endif %}
-          {% if d.protokol_kalemi.ozel_sart %}<span class="ozel-sart" title="{{ d.protokol_kalemi.ozel_sart }}">özel şart</span>{% endif %}
+          {% if d.dipnot %}<a class="ozel-sart" href="#dipnot-{{ d.dipnot }}" title="{{ d.protokol_kalemi.ozel_sart }}">özel şart {{ d.dipnot }}</a>{% endif %}
           {% if d.onay_durumu != "ONAYLANDI" %}<span class="rozet {{ d.get_onay_durumu_display|durum_rengi }}">{{ d.get_onay_durumu_display }}</span>{% endif %}
         </td>
         <td>{{ d.yariyil|default:"—" }}</td>
@@ -128,10 +138,17 @@
       </tr>
       {% endfor %}
     {% empty %}
-      <tr><td colspan="8" class="bos">{% if program.tur == "YDP" %}Henüz yan dal dersi seçilmedi.{% else %}Ders listesi boş.{% endif %}</td></tr>
+      <tr><td colspan="8" class="bos">{% if program.tur == "YDP" %}Henüz yan dal dersi seçilmedi. Yan dal ders havuzundan en az {{ asgari_ders|default:"6" }} ders seçilir.{% else %}Ders listesi boş.{% endif %}</td></tr>
     {% endfor %}
     </tbody>
   </table>
+  {% if dipnotlar %}
+  <section class="dipnotlar">
+    <h3>Protokol özel şartları (dipnotlar)</h3>
+    <ol>{% for no, metin in dipnotlar %}<li id="dipnot-{{ no }}" value="{{ no }}">{{ metin }}</li>{% endfor %}</ol>
+    <p class="soluk kucuk">Şartı sağlayan öğrenci, mezuniyetten önce Özel Şartlı Derslerin Muafiyeti Formu ile başvurur; koordinatör dersi gerekçesiyle "muaf" sayar.</p>
+  </section>
+  {% endif %}
 
   {% if program and program.durum == "AKTIF" and koordinator or program and program.durum == "AKTIF" and ogrenci_kendisi %}
   <div class="form-izgara">
@@ -202,10 +219,10 @@
   </section>
 
   <section class="kart">
-    <h2>İşlem geçmişi</h2>
+    <div class="baslik-satiri"><h2>İşlem geçmişi</h2><a class="kucuk" href="{% url 'islem_kaydi' %}?ogrenci={{ ogrenci.ogrenci_no }}">Ayrıntılı kayıt →</a></div>
     <ul class="gecmis">
     {% for k in gecmis %}
-      <li><strong>{{ k.islem|islem_adi }}</strong>{% if k.nesne_metni and k.nesne_turu != 'Ogrenci' %}<span>{{ k.nesne_metni|truncatechars:70 }}</span>{% endif %}<span class="soluk">{{ k.zaman|date:"d.m.Y H:i" }} · {{ k.yapan.username|default:"sistem" }}</span>{% if k.aciklama %}<em>{{ k.aciklama }}</em>{% endif %}</li>
+      <li><strong>{{ k.islem|islem_adi }}</strong>{% if k.nesne_metni and k.nesne_turu != 'Ogrenci' and ' object (' not in k.nesne_metni %}<span>{{ k.nesne_metni|truncatechars:70 }}</span>{% endif %}<span class="soluk">{{ k.zaman|date:"d.m.Y H:i" }} · {{ k.yapan.username|default:"sistem" }}</span>{% if k.aciklama %}<em>{{ k.aciklama }}</em>{% endif %}</li>
     {% empty %}<li class="soluk">Kayıt yok.</li>{% endfor %}
     </ul>
   </section>

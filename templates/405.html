@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block baslik %}İzin verilmeyen istek{% endblock %}
+{% block icerik %}
+<section class="kart dar">
+  <h1>Bu sayfa bu şekilde açılamaz</h1>
+  <p>Bu adres yalnızca sayfadaki düğme ya da form ile kullanılabilir.</p>
+  <a class="dugme" href="{% url 'anasayfa' %}">Ana sayfaya dön</a>
+</section>
+{% endblock %}

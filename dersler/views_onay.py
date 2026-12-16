@@ -164,15 +164,19 @@ def liste_durumu(request, ogrenci_no, pk):
 
 class DuzeltmeFormu(forms.Form):
     donem = forms.ModelChoiceField(label="Dönem", queryset=AkademikDonem.objects.all())
-    harf_notu = forms.ChoiceField(label="Harf notu", required=False,
-                                  choices=[("", "— (henüz not yok)")] + DersDenemesi.HARF_NOTLARI)
+    harf_notu = forms.ChoiceField(label="Harf notu", required=False)
     gerekce = forms.CharField(label="Düzeltme gerekçesi", max_length=1000, widget=forms.Textarea(attrs={"rows": 3}))
+
+    def __init__(self, *args, program_turu=None, **kw):
+        super().__init__(*args, **kw)
+        self.fields["harf_notu"].choices = [("", "— (henüz not yok)")] + servisler.harf_notlari(program_turu)
 
 
 @rol_gerekli(KOORDINATOR)
 def deneme_duzelt(request, ogrenci_no, pk):
     ogrenci, deneme = _ogrencinin_kaydi(request, ogrenci_no, DersDenemesi, pk)
-    form = DuzeltmeFormu(request.POST or None, initial={"donem": deneme.donem, "harf_notu": deneme.harf_notu})
+    form = DuzeltmeFormu(request.POST or None, initial={"donem": deneme.donem, "harf_notu": deneme.harf_notu},
+                         program_turu=deneme.ogrenci_dersi.program_kaydi.tur)
     if request.method == "POST" and form.is_valid():
         try:
             servisler.deneme_duzelt(yapan=request.user, deneme=deneme, request=request, **form.cleaned_data)

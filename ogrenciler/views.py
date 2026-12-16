@@ -79,7 +79,8 @@ def ogrenci_karti(request, ogrenci_no):
               "acik_istek": ogrenci.belge_istekleri.filter(durum__in=["BEKLIYOR", "REDDEDILDI"]).count(),
               "koordinator": request.user.rol == KOORDINATOR, "ogrenci_kendisi": request.user.rol == OGRENCI,
               "dersler": [], "arsiv": [], "ozet": {"toplam": 0, "tamamlanan": 0, "kalan": 0}, "bekleyen": 0,
-              "harf_notlari": DersDenemesi.HARF_NOTLARI}
+              "ders_ozeti": {"toplam": 0, "tamamlanan": 0, "kalan": 0},
+              "harf_notlari": dsv.harf_notlari(program.tur if program else None)}
 
     if program:
         tum = list(program.dersler.select_related("ders", "protokol_kalemi").prefetch_related(
@@ -90,6 +91,15 @@ def ogrenci_karti(request, ogrenci_no):
         baglam["dersler"] = sorted(gorunur, key=lambda d: (d.sira, d.id))
         baglam["arsiv"] = [d for d in tum if d not in gorunur]
         baglam["ozet"] = program.akts_ozeti()
+        sayilan = [d for d in gorunur if d.onayli_mi]
+        tamam = sum(1 for d in sayilan if d.tamamlandi_mi)
+        baglam["ders_ozeti"] = {"toplam": len(sayilan), "tamamlanan": tamam, "kalan": len(sayilan) - tamam}
+        from .formlar import _dipnotlar
+        baglam["dipnotlar"] = _dipnotlar(baglam["dersler"])
+        if program.tur == "YDP":
+            from kurallar.models import KuralSurumu
+            surum = KuralSurumu.gecerli("YDP")
+            baglam["asgari_ders"] = surum.degerler().get("asgari_ders") if surum else None
         baglam["acik_uyarilar"] = list(program.uyarilar.filter(durum__in=["ACIK", "GORULDU"])
                                        .order_by("seviye", "-zaman"))
         _sira = {"KRITIK": 0, "UYARI": 1, "BILGI": 2}

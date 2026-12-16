@@ -1,0 +1,28 @@
+{% extends "formlar/_temel.html" %}
+{% block baslik %}Program not belgesi{% endblock %}
+{% block form_adi %}{% if cap %}ÇİFT ANADAL{% else %}YAN DAL{% endif %} PROGRAMI NOT DURUM BELGESİ{% endblock %}
+{% block icerik %}
+{% include "formlar/_kimlik.html" %}
+<table class="kimlik">
+  <tr><th>Kabul dönemi</th><td>{{ program.kabul_donemi }}</td><th>Program durumu</th><td>{{ program.get_durum_display }}</td></tr>
+  <tr><th>Tamamlanan / toplam AKTS</th><td>{{ ozet.tamamlanan }} / {{ ozet.toplam }}</td><th>Kalan AKTS</th><td>{{ ozet.kalan }}</td></tr>
+</table>
+{% for donem, denemeler, ortalama in donemler %}
+<h2>{{ donem }}</h2>
+<table class="liste">
+  <thead><tr><th>Ders Kodu</th><th>Ders Adı</th><th>AKTS</th><th>Harf notu</th><th>Sonuç</th></tr></thead>
+  <tbody>{% for d in denemeler %}
+    <tr><td>{{ d.ogrenci_dersi.ders.kod }}</td><td>{{ d.ogrenci_dersi.ders.ad }}</td><td class="sayi">{{ d.ogrenci_dersi.akts }}</td><td>{{ d.harf_notu|default:"—" }}</td><td>{{ d.get_durum_display }}</td></tr>
+  {% endfor %}</tbody>
+  {% if ortalama is not None %}<tfoot><tr><th colspan="3">Dönem sonu program ortalaması (kümülatif)</th><th colspan="2">{{ ortalama|floatformat:2 }}</th></tr></tfoot>{% endif %}
+</table>
+{% empty %}
+<p class="bos">Onaylı ders kaydı yok.</p>
+{% endfor %}
+{% if muaflar %}
+<h2>Muaf sayılan dersler</h2>
+<table class="liste"><thead><tr><th>Ders / yuva</th><th>AKTS</th><th>Gerekçe</th></tr></thead>
+<tbody>{% for k in muaflar %}<tr><td>{% if k.ders %}{{ k.ders.kod }} {{ k.ders.ad }}{% else %}{{ k.slot_aciklama }}{% endif %}</td><td class="sayi">{{ k.akts }}</td><td class="kucuk">{{ k.gerekce }}</td></tr>{% endfor %}</tbody></table>
+{% endif %}
+<p class="not">Yalnızca koordinatörün onayladığı notlar yer alır; tekrar alınan derste son not ortalamaya girer. Ortalamalar {% if degerlendirme %}"{{ degerlendirme.surum.ad }}" kural sürümündeki harf notu karşılıklarıyla {{ degerlendirme.zaman|date:"d.m.Y H:i" }} tarihinde{% else %}son kural değerlendirmesinde{% endif %} hesaplanmıştır. Bu belge bilgilendirme amaçlıdır; resmi not belgesi öğrenci işlerinden alınır.</p>
+{% endblock %}

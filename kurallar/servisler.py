@@ -15,7 +15,7 @@ from ortak.modeller import Kaynak, OnayDurumu
 
 from . import motor
 from .models import KuralParametresi, KuralSurumu, Uyari
-from .tanimlar import ILK_SURUM, PARAMETRELER, dogrula
+from .tanimlar import ILK_SURUM, PARAMETRELER, TANIM, dogrula, ilk_dayanak, ilk_deger
 
 KOORD = Kullanici.Rol.KOORDINATOR
 
@@ -32,29 +32,38 @@ def _acik_programlar(program_turu):
 
 # --- Kural sürümleri --------------------------------------------------------------
 
-def _surum_olustur(*, yapan, program_turu, ad, dayanak, yururluk_baslangic, degerler):
+def _surum_olustur(*, yapan, program_turu, ad, dayanak, yururluk_baslangic, degerler, maddeler):
     surum = KuralSurumu.objects.create(program_turu=program_turu, ad=ad, dayanak=dayanak,
                                        yururluk_baslangic=yururluk_baslangic, olusturan=yapan)
-    for anahtar, *_ in PARAMETRELER:
-        KuralParametresi.objects.create(surum=surum, anahtar=anahtar, deger=(degerler.get(anahtar) or "").strip())
+    for p in PARAMETRELER:
+        a = p["anahtar"]
+        KuralParametresi.objects.create(surum=surum, anahtar=a, deger=(degerler.get(a) or "").strip(),
+                                        dayanak=(maddeler.get(a) or "").strip())
     return surum
 
 
 @transaction.atomic
-def yeni_surum(*, yapan, program_turu, ad, dayanak, yururluk_baslangic, degerler, request=None):
+def yeni_surum(*, yapan, program_turu, ad, dayanak, yururluk_baslangic, degerler, maddeler=None, request=None):
     """Yönerge değişince yeni kural sürümü açar. Eski sürüm silinmez; geçerliliği
     yeni sürümün başlangıcından bir gün önce kapanır. Geçmiş değerlendirmeler
-    kendi sürümleriyle kalır."""
+    kendi sürümleriyle kalır.
+
+    maddeler: {anahtar: yönerge maddesi}. Değeri dolu her eşik için madde
+    zorunludur; her sürüm değerleri maddeleriyle birlikte saklar."""
     _koordinator_mu(yapan)
     if program_turu not in ("CAP", "YDP"):
         raise ValidationError("Geçersiz program türü.")
     if not (ad or "").strip() or not (dayanak or "").strip():
         raise ValidationError("Sürüm adı ve dayanak (yönerge / senato kararı) zorunludur.")
+    maddeler = dict(maddeler or {})
     hatalar = []
-    for anahtar, etiket, *_ in PARAMETRELER:
-        hata = dogrula(anahtar, degerler.get(anahtar))
+    for p in PARAMETRELER:
+        a, etiket = p["anahtar"], p["etiket"]
+        hata = dogrula(a, degerler.get(a))
         if hata:
             hatalar.append(f"{etiket}: {hata}")
+        elif (degerler.get(a) or "").strip() and not (maddeler.get(a) or "").strip():
+            hatalar.append(f"{etiket}: değerin dayandığı yönerge maddesini yazın.")
     if hatalar:
         raise ValidationError(hatalar)
 
@@ -69,9 +78,9 @@ def yeni_surum(*, yapan, program_turu, ad, dayanak, yururluk_baslangic, degerler
         onceki.kapat(yururluk_baslangic - datetime.timedelta(days=1))
 
     surum = _surum_olustur(yapan=yapan, program_turu=program_turu, ad=ad.strip(), dayanak=dayanak.strip(),
-                           yururluk_baslangic=yururluk_baslangic, degerler=degerler)
+                           yururluk_baslangic=yururluk_baslangic, degerler=degerler, maddeler=maddeler)
     kaydet(request, "KURAL_SURUMU_OLUSTURULDU", nesne=surum, yapan=yapan,
-           eski=onceki.degerler() if onceki else None, yeni=surum.degerler(),
+           eski=_ozet(onceki) if onceki else None, yeni=_ozet(surum),
            aciklama=f"{surum.dayanak}. Önceki sürüm: {onceki.ad if onceki else '—'}")
 
     # Bugün yürürlükteyse açık programlar yeni sürümle yeniden değerlendirilir
@@ -81,6 +90,16 @@ def yeni_surum(*, yapan, program_turu, ad, dayanak, yururluk_baslangic, degerler
     return surum
 
 
+def _ozet(surum):
+    """İşlem kaydı için: {etiket: "değer (madde)"}; eski ve yeni sürüm yan yana okunabilsin."""
+    maddeler = surum.dayanaklar()
+    sonuc = {}
+    for p in surum.parametreler.all():
+        if p.anahtar in TANIM and (p.deger or maddeler.get(p.anahtar)):
+            sonuc[TANIM[p.anahtar]["etiket"]] = f"{p.deger or '—'} ({maddeler.get(p.anahtar) or 'madde yok'})"
+    return sonuc
+
+
 def ilk_surumleri_olustur(yapan=None):
     """Başlangıç verisi: yürürlükteki yönergelerin ilk kural sürümleri.
     Tekrar çalıştırılırsa yeni sürüm açmaz."""
@@ -88,11 +107,12 @@ def ilk_surumleri_olustur(yapan=None):
     for tur, (ad, tarih) in ILK_SURUM.items():
         if KuralSurumu.objects.filter(program_turu=tur).exists():
             continue
-        sutun = 3 if tur == "CAP" else 4
-        degerler = {p[0]: p[sutun] for p in PARAMETRELER}
+        degerler = {p["anahtar"]: ilk_deger(p["anahtar"], tur) for p in PARAMETRELER}
+        maddeler = {p["anahtar"]: ilk_dayanak(p["anahtar"], tur) for p in PARAMETRELER}
         surum = _surum_olustur(yapan=yapan, program_turu=tur, ad=ad, dayanak=ad,
-                               yururluk_baslangic=datetime.date.fromisoformat(tarih), degerler=degerler)
-        kaydet(None, "KURAL_SURUMU_OLUSTURULDU", nesne=surum, yapan=yapan, yeni=surum.degerler(),
+                               yururluk_baslangic=datetime.date.fromisoformat(tarih), degerler=degerler,
+                               maddeler=maddeler)
+        kaydet(None, "KURAL_SURUMU_OLUSTURULDU", nesne=surum, yapan=yapan, yeni=_ozet(surum),
                aciklama="İlk kurulum")
         olusan.append(surum)
     return olusan

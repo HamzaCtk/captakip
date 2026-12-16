@@ -9,7 +9,7 @@ services:
     region: frankfurt
     buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
     # Her açılışta: tablolar güncellenir, veritabanı boşsa sentetik demo verisi kurulur
-    startCommand: python manage.py migrate --noinput && python manage.py demo_verisi --bos-ise && gunicorn config.wsgi --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 --access-logfile -
+    startCommand: python manage.py migrate --noinput && python manage.py demo_verisi --bos-ise && python manage.py kurallari_yenile && gunicorn config.wsgi --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 --access-logfile -
     healthCheckPath: /saglik/
     autoDeploy: true
     envVars:

@@ -22,6 +22,7 @@
           <a href="{% url 'onay_kuyrugu' %}">Onay kuyruğu{% if onay_bekleyen_sayisi %} <span class="sayac">{{ onay_bekleyen_sayisi }}</span>{% endif %}</a>
           <a href="{% url 'katalog' %}">Ders kataloğu</a>
           <a href="{% url 'kural_ayarlari' %}">Kurallar</a>
+          <a href="{% url 'islem_kaydi' %}">İşlem kaydı</a>
         {% endif %}
         {% if user.koordinator_mu %}
           <a href="{% url 'hesap_listesi' %}">Hesaplar</a>

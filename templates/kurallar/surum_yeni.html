@@ -2,15 +2,35 @@
 {% block baslik %}Yeni kural sürümü{% endblock %}
 {% block icerik %}
 <p class="ekmek"><a href="{% url 'kural_ayarlari' %}">Kural ayarları</a> / Yeni sürüm ({{ tur }})</p>
-<section class="kart orta">
+<section class="kart orta genis">
   <h1>Yeni kural sürümü · {% if tur == "CAP" %}ÇAP{% else %}YDP{% endif %}</h1>
   <p class="soluk">Değerler {% if onceki %}<strong>{{ onceki.ad }}</strong> sürümünden{% else %}boş olarak{% endif %} getirildi. Yalnızca değişen eşikleri düzeltin. Kaydettiğinizde önceki sürüm yeni başlangıçtan bir gün önce kapanır; silinmez.</p>
   <form method="post">{% csrf_token %}
     {% if form.non_field_errors %}<div class="bildirim error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
     {% for alan in form.temel_alanlar %}{% include "kurallar/_alan.html" %}{% endfor %}
-    <h2 class="ust-bosluk">Eşikler</h2>
-    <p class="soluk kucuk">Ondalıklarda nokta veya virgül kullanılabilir. Harf notları: <code>AA=4.00, BA=3.50, …</code></p>
-    {% for alan in form.parametreler %}{% include "kurallar/_alan.html" %}{% endfor %}
+    <h2 class="ust-bosluk">Eşikler ve yönerge maddeleri</h2>
+    <p class="soluk kucuk">Her eşik, dayandığı yönerge maddesiyle birlikte bu sürümde saklanır. Değeri boş bırakılan kural bu sürümde uygulanmaz. Ondalıklarda nokta veya virgül kullanılabilir (4'lük sistem). Harf notları: <code>AA=4.00, BA=3.50, …</code></p>
+    {% for deger, madde, uygulanir in form.satirlar %}
+      {% if uygulanir %}
+      <div class="parametre-satiri">
+        {% include "kurallar/_alan.html" with alan=deger %}
+        {% include "kurallar/_alan.html" with alan=madde %}
+      </div>
+      {% endif %}
+    {% endfor %}
+    <details class="arsiv ust-bosluk">
+      <summary><strong>Bu programda şu an uygulanmayan kurallar</strong></summary>
+      <p class="soluk kucuk">Yönerge değişir ve bu program için de bir sınır getirirse değeri ve maddesini buraya yazın.</p>
+      {% for deger, madde, uygulanir in form.satirlar %}
+        {% if not uygulanir %}
+        <div class="parametre-satiri">
+          {% include "kurallar/_alan.html" with alan=deger %}
+          {% include "kurallar/_alan.html" with alan=madde %}
+        </div>
+        {% endif %}
+      {% endfor %}
+    </details>
+    <p class="ust-bosluk"></p>
     <button class="dugme">Sürümü kaydet</button>
     <a class="dugme ikincil" href="{% url 'kural_ayarlari' %}">Vazgeç</a>
   </form>

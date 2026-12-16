@@ -9,7 +9,7 @@ from ogrenciler.views import erisilebilir_ogrenci
 from . import servisler
 from .forms import AnaDalFormu, KararFormu, SurumFormu
 from .models import KuralSurumu, Uyari
-from .tanimlar import TANIM
+from .tanimlar import PARAMETRELER, goster, uygulanir_mi
 
 
 def _hata(request, e):
@@ -25,11 +25,18 @@ def _program_gerekli(request, ogrenci):
 
 # --- Kural ayarları ------------------------------------------------------------------
 
-def _dayanak(metin, tur):
-    """Dayanak metninden yalnızca ilgili program türüne ait kısmı gösterir."""
-    diger = "YDP" if tur == "CAP" else "ÇAP"
-    parcalar = [p for p in metin.split(" · ") if not p.startswith(diger)]
-    return " · ".join(parcalar) or metin
+def _satirlar(surum, tur):
+    """Sürümün parametreleri: (etiket, değer, madde). Bu program türünde
+    uygulanmayan ve boş olan eşikler gösterilmez."""
+    degerler = {p.anahtar: p.deger for p in surum.parametreler.all()}
+    maddeler = surum.dayanaklar()
+    satirlar = []
+    for p in PARAMETRELER:
+        a = p["anahtar"]
+        if not degerler.get(a) and not uygulanir_mi(a, tur):
+            continue
+        satirlar.append((p["etiket"], goster(a, degerler.get(a)), maddeler.get(a) or "—"))
+    return satirlar
 
 
 @rol_gerekli(KOORDINATOR, BOLUM_BASKANI)
@@ -39,12 +46,9 @@ def kural_ayarlari(request):
         surumler = list(KuralSurumu.objects.filter(program_turu=tur).prefetch_related("parametreler")
                         .select_related("olusturan"))
         gecerli = KuralSurumu.gecerli(tur)
-        satirlar = []
-        if gecerli:
-            degerler = {p.anahtar: p.deger for p in gecerli.parametreler.all()}
-            satirlar = [(TANIM[a][1], degerler.get(a) or "—", _dayanak(TANIM[a][5], tur)) for a in TANIM]
-        gruplar.append({"tur": tur, "ad": ad, "gecerli": gecerli, "satirlar": satirlar,
-                        "gecmis": [s for s in surumler if s != gecerli]})
+        gruplar.append({"tur": tur, "ad": ad, "gecerli": gecerli,
+                        "satirlar": _satirlar(gecerli, tur) if gecerli else [],
+                        "gecmis": [{"surum": s, "satirlar": _satirlar(s, tur)} for s in surumler if s != gecerli]})
     return render(request, "kurallar/ayarlar.html", {"gruplar": gruplar})
 
 
@@ -53,13 +57,13 @@ def surum_yeni(request, tur):
     if tur not in ("CAP", "YDP"):
         return redirect("kural_ayarlari")
     onceki = KuralSurumu.objects.filter(program_turu=tur).order_by("-yururluk_baslangic", "-id").first()
-    form = SurumFormu(request.POST or None, onceki=onceki)
+    form = SurumFormu(request.POST or None, onceki=onceki, program_turu=tur)
     if request.method == "POST" and form.is_valid():
         try:
             surum = servisler.yeni_surum(yapan=request.user, request=request, program_turu=tur,
                                          ad=form.cleaned_data["ad"], dayanak=form.cleaned_data["dayanak"],
                                          yururluk_baslangic=form.cleaned_data["yururluk_baslangic"],
-                                         degerler=form.degerler())
+                                         degerler=form.degerler(), maddeler=form.maddeler())
         except ValidationError as e:
             form.add_error(None, e)
         else:

@@ -213,6 +213,9 @@ class AnaDalKaydi(SilinemezModel):
         verbose_name_plural = "Ana dal kayıtları"
         ordering = ["-donem__sira", "-zaman"]
 
+    def __str__(self):
+        return f"Ana dal bilgisi · {self.donem} · GANO {self.gano}"
+
 
 class KoordinatorNotu(SilinemezModel):
     """Öğrenci kartına koordinatörün düştüğü not. Öğrenci göremez."""
@@ -225,6 +228,9 @@ class KoordinatorNotu(SilinemezModel):
         verbose_name = "Koordinatör notu"
         verbose_name_plural = "Koordinatör notları"
         ordering = ["-zaman"]
+
+    def __str__(self):
+        return f"Koordinatör notu · {self.ogrenci.ogrenci_no}"
 
 
 class Karar(SilinemezModel):
@@ -254,3 +260,6 @@ class Karar(SilinemezModel):
         verbose_name = "Karar"
         verbose_name_plural = "Kararlar"
         ordering = ["-karar_tarihi"]
+
+    def __str__(self):
+        return f"{self.get_tur_display()} · {self.kurul} {self.karar_tarihi:%d.%m.%Y} / {self.karar_sayisi}"

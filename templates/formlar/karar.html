@@ -1,0 +1,29 @@
+{% extends "formlar/_temel.html" %}{% load takip %}
+{% block baslik %}Kurul kararı bilgi formu{% endblock %}
+{% block form_adi %}{{ program_adi|tr_buyuk }} PROGRAMI KURUL KARARI BİLGİ FORMU{% endblock %}
+{% block icerik %}
+{% include "formlar/_kimlik.html" %}
+<table class="kimlik">
+  <tr><th>Karar türü</th><td><strong>{{ karar.get_tur_display }}</strong></td><th>Program durumu</th><td>{{ program.get_durum_display }}</td></tr>
+  <tr><th>Kararı veren kurul</th><td>{{ karar.kurul }}</td><th>Karar tarihi / sayısı</th><td>{{ karar.karar_tarihi|date:"d.m.Y" }} · {{ karar.karar_sayisi }}</td></tr>
+  <tr><th>Gerekçe</th><td colspan="3">{{ karar.gerekce }}</td></tr>
+  <tr><th>Dayanak belge</th><td colspan="3">{{ karar.dayanak_belge.orijinal_ad|default:"—" }}</td></tr>
+  <tr><th>Sisteme işleyen</th><td>{{ karar.isleyen.get_full_name|default:karar.isleyen.username }}</td><th>İşlenme zamanı</th><td>{{ karar.zaman|date:"d.m.Y H:i" }}</td></tr>
+  <tr><th>Tamamlanan / toplam AKTS</th><td>{{ ozet.tamamlanan }} / {{ ozet.toplam }}</td><th>Kabul dönemi</th><td>{{ program.kabul_donemi }}</td></tr>
+</table>
+<h2>Karar öncesi sistem değerlendirmesi</h2>
+{% if degerlendirme %}
+<p class="kucuk">{{ degerlendirme.zaman|date:"d.m.Y H:i" }} · Kural sürümü: {{ degerlendirme.surum.ad }}</p>
+<table class="liste">
+  <thead><tr><th>Seviye</th><th>Bulgu</th><th>Yönerge maddesi</th></tr></thead>
+  <tbody>{% for b in degerlendirme.sonuc %}
+    <tr><td>{% if b.seviye == "KRITIK" %}Kritik{% elif b.seviye == "UYARI" %}Uyarı{% else %}Bilgi{% endif %}</td><td>{{ b.mesaj }}</td><td class="kucuk">{{ b.dayanak|default:"—" }}</td></tr>
+  {% empty %}<tr><td colspan="3" class="bos">Bulgu yok: tüm kurallar sağlanıyordu.</td></tr>{% endfor %}</tbody>
+</table>
+{% else %}<p class="bos">Karar öncesinde kayıtlı bir kural değerlendirmesi yok.</p>{% endif %}
+<p class="not">Sistem yalnızca uyarır; karar ilgili kurul tarafından verilmiş ve koordinatör tarafından sisteme işlenmiştir.</p>
+<table class="imza">
+  <tr><th>{{ program_adi }} Koordinatörü</th><th>Bölüm Başkanı</th></tr>
+  <tr><td>İmza</td><td>İmza</td></tr>
+</table>
+{% endblock %}

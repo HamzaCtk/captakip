@@ -13,5 +13,6 @@ urlpatterns = [
     path("kurallar/", include("kurallar.urls")),
     path("aktarim/", include("aktarim.urls")),
     path("onay/", onay_kuyrugu, name="onay_kuyrugu"),
+    path("islem-kaydi/", include("denetim.urls")),
     path("", include("mesajlar.urls")),
 ]

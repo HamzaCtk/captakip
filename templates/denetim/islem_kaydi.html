@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load takip %}
+{% block baslik %}İşlem kaydı{% endblock %}
+{% block icerik %}
+<div class="baslik-satiri">
+  <h1>İşlem kaydı</h1>
+  <a class="dugme ikincil" href="{% url 'islem_kaydi_csv' %}{% if sorgu %}?{{ sorgu }}{% endif %}">CSV olarak indir</a>
+</div>
+<p class="soluk">Sistemdeki her işlem burada kim, ne zaman, neyi, eski ve yeni değeriyle saklanır. Kayıtlar değiştirilemez ve silinemez; bu kural uygulamada ve veritabanı tetikleyicilerinde ayrı ayrı uygulanır.</p>
+
+<form method="get" class="filtre">
+  <input type="search" name="ogrenci" value="{{ f.ogrenci }}" placeholder="Öğrenci no" aria-label="Öğrenci no">
+  <select name="islem" aria-label="İşlem türü">
+    <option value="">Tüm işlemler</option>
+    {% for kod, ad in islemler %}<option value="{{ kod }}" {% if f.islem == kod %}selected{% endif %}>{{ ad }}</option>{% endfor %}
+  </select>
+  <select name="yapan" aria-label="İşlemi yapan">
+    <option value="">Herkes</option>
+    {% for k in kullanicilar %}<option value="{{ k.pk }}" {% if f.yapan == k.pk|stringformat:"s" %}selected{% endif %}>{{ k.get_full_name|default:k.username }} ({{ k.get_rol_display }})</option>{% endfor %}
+  </select>
+  <label class="kucuk">Başlangıç <input type="date" name="baslangic" value="{{ f.baslangic }}"></label>
+  <label class="kucuk">Bitiş <input type="date" name="bitis" value="{{ f.bitis }}"></label>
+  <button class="dugme">Filtrele</button>
+</form>
+
+<p class="soluk kucuk">{{ toplam }} kayıt</p>
+<div class="tablo-kap">
+<table class="tablo islem-tablosu">
+  <thead><tr><th>Zaman</th><th>Yapan</th><th>İşlem</th><th>Öğrenci</th><th>Değişiklik (eski → yeni)</th><th>Açıklama</th></tr></thead>
+  <tbody>
+  {% for k in sayfa %}
+    <tr>
+      <td class="tek-satir">{{ k.zaman|date:"d.m.Y" }}<br><span class="soluk kucuk">{{ k.zaman|date:"H:i:s" }}</span></td>
+      <td>{% if k.yapan %}{{ k.yapan.get_full_name|default:k.yapan.username }}<br><span class="soluk kucuk">{{ k.yapan.get_rol_display }}</span>{% else %}<span class="soluk">Sistem</span>{% endif %}</td>
+      <td><strong>{{ k.islem|islem_adi }}</strong>{% if k.nesne_metni and " object (" not in k.nesne_metni %}<br><span class="soluk kucuk">{{ k.nesne_metni|truncatechars:80 }}</span>{% endif %}</td>
+      <td>{% if k.ogrenci_no %}<a href="{% url 'ogrenci_karti' k.ogrenci_no %}">{{ k.ogrenci_no }}</a>{% else %}<span class="soluk">—</span>{% endif %}</td>
+      <td>
+        {% if k.satirlar or k.degismeyen %}
+        <dl class="degisiklik">
+          {% for alan, eski, yeni, degisti in k.satirlar %}
+            <dt>{{ alan }}</dt>
+            <dd{% if degisti %} class="degisti"{% endif %}>{% if eski %}<span class="eski">{{ eski|truncatechars:120 }}</span>{% if yeni %} → {% endif %}{% endif %}{% if yeni %}<span class="yeni">{{ yeni|truncatechars:120 }}</span>{% endif %}</dd>
+          {% endfor %}
+        </dl>
+        {% if k.degismeyen %}
+        <details class="degismeyen"><summary class="soluk kucuk">Değişmeyen {{ k.degismeyen|length }} alan</summary>
+          <dl class="degisiklik">{% for alan, eski, yeni, degisti in k.degismeyen %}<dt>{{ alan }}</dt><dd>{{ yeni|truncatechars:120 }}</dd>{% endfor %}</dl>
+        </details>
+        {% endif %}
+        {% else %}<span class="soluk">—</span>{% endif %}
+      </td>
+      <td class="kucuk">{{ k.aciklama|default:"—"|truncatechars:160 }}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="6" class="bos">Bu filtreye uyan işlem kaydı yok.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+{% if sayfa.paginator.num_pages > 1 %}
+<nav class="sayfalama" aria-label="Sayfalar">
+  {% if sayfa.has_previous %}<a href="?{% if sorgu %}{{ sorgu }}&amp;{% endif %}sayfa={{ sayfa.previous_page_number }}">← Önceki</a>{% endif %}
+  <span>Sayfa {{ sayfa.number }} / {{ sayfa.paginator.num_pages }}</span>
+  {% if sayfa.has_next %}<a href="?{% if sorgu %}{{ sorgu }}&amp;{% endif %}sayfa={{ sayfa.next_page_number }}">Sonraki →</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

@@ -16,7 +16,7 @@ from ortak.test_yardimci import pdf
 
 from . import motor, servisler as sv
 from .models import KuralParametresi, KuralSurumu, Uyari
-from .tanimlar import PARAMETRELER
+from .tanimlar import PARAMETRELER, ilk_dayanak, ilk_deger
 
 BAHAR_ORTASI = datetime.date(2026, 3, 15)  # 2025-2026 Bahar dönemi içinde bir tarih
 
@@ -27,9 +27,13 @@ def acik(program, kural=None):
 
 
 def cap_degerleri(**degisen):
-    d = {p[0]: p[3] or "" for p in PARAMETRELER}
+    d = {p["anahtar"]: ilk_deger(p["anahtar"], "CAP") or "" for p in PARAMETRELER}
     d.update(degisen)
     return d
+
+
+def cap_maddeleri():
+    return {p["anahtar"]: ilk_dayanak(p["anahtar"], "CAP") or "Test maddesi" for p in PARAMETRELER}
 
 
 class KuralSurumuTestleri(Temel):
@@ -68,7 +72,7 @@ class KuralSurumuTestleri(Temel):
         eski = motor.degerlendir(self.prog, "test")
         bugun = datetime.date.today()
         yeni = sv.yeni_surum(yapan=self.koord, program_turu="CAP", ad="Değişiklik", dayanak="Senato test kararı",
-                             yururluk_baslangic=bugun, degerler=cap_degerleri(ana_gano_esik="3.00"))
+                             yururluk_baslangic=bugun, degerler=cap_degerleri(ana_gano_esik="3.00"), maddeler=cap_maddeleri())
         eski_surum.refresh_from_db()
         self.assertEqual(eski_surum.yururluk_bitis, bugun - datetime.timedelta(days=1))
         self.assertEqual(KuralSurumu.gecerli("CAP"), yeni)
@@ -79,12 +83,14 @@ class KuralSurumuTestleri(Temel):
 
     def test_yeni_surum_yetki_ve_dogrulama(self):
         kw = dict(program_turu="CAP", ad="X", dayanak="Y", yururluk_baslangic=datetime.date.today(),
-                  degerler=cap_degerleri())
+                  degerler=cap_degerleri(), maddeler=cap_maddeleri())
         for yapan in (self.baskan, self.cap_k):
             with self.assertRaises(PermissionDenied):
                 sv.yeni_surum(yapan=yapan, **kw)
         with self.assertRaises(ValidationError):
             sv.yeni_surum(yapan=self.koord, **{**kw, "degerler": cap_degerleri(ana_gano_esik="abc")})
+        with self.assertRaises(ValidationError):  # değeri olan eşiğin maddesi zorunlu
+            sv.yeni_surum(yapan=self.koord, **{**kw, "maddeler": {}})
         with self.assertRaises(ValidationError):  # mevcut sürümden önce başlayamaz
             sv.yeni_surum(yapan=self.koord, **{**kw, "yururluk_baslangic": datetime.date(2020, 1, 1)})
 
@@ -92,7 +98,7 @@ class KuralSurumuTestleri(Temel):
         self.assertEqual(dsv.sonuc_hesapla("DD", "CAP"), "GECTI")
         sv.yeni_surum(yapan=self.koord, program_turu="CAP", ad="DD geçmez", dayanak="Test",
                       yururluk_baslangic=datetime.date.today(),
-                      degerler=cap_degerleri(gecer_harf_notlari="AA, BA, BB, CB, CC, DC"))
+                      degerler=cap_degerleri(gecer_harf_notlari="AA, BA, BB, CB, CC, DC"), maddeler=cap_maddeleri())
         self.assertEqual(dsv.sonuc_hesapla("DD", "CAP"), "KALDI")
         self.assertEqual(dsv.sonuc_hesapla("DD", "YDP"), "GECTI")
 
@@ -136,7 +142,7 @@ class KuralMotoruTestleri(Temel):
                               ana_dal_durumu="AKTIF", kaynak_aciklama="Transkript")
         ilk = acik(self.prog, "ana_dal_gano").get()
         self.assertEqual(ilk.seviye, Uyari.Seviye.UYARI)
-        self.assertIn("toleransı içinde", ilk.mesaj)
+        self.assertIn("2,50 alt değerinin üstünde", ilk.mesaj)
         sv.ana_dal_kaydi_ekle(yapan=self.koord, program=self.prog, donem=self.bahar, gano=Decimal("2.40"),
                               ana_dal_durumu="AKTIF", kaynak_aciklama="Transkript")
         self.assertEqual(acik(self.prog, "ana_dal_gano").get().seviye, Uyari.Seviye.KRITIK)
@@ -309,11 +315,13 @@ class EkranTestleri(Temel):
         r = self.client.get(reverse("surum_yeni", args=["YDP"]))
         self.assertContains(r, 'value="2.30"')  # önceki sürümden dolu gelir
         veri = {"ad": "YDP değişikliği", "dayanak": "Senato 2026/99", "yururluk_baslangic": str(datetime.date.today())}
-        veri.update({f"p_{a}": (v or "") for a, _e, _t, _c, v, _d in PARAMETRELER})
+        veri.update({f"p_{p['anahtar']}": ilk_deger(p["anahtar"], "YDP") or "" for p in PARAMETRELER})
+        veri.update({f"m_{p['anahtar']}": ilk_dayanak(p["anahtar"], "YDP") for p in PARAMETRELER})
         veri["p_asgari_akts"] = "24"
         r = self.client.post(reverse("surum_yeni", args=["YDP"]), veri, follow=True)
         self.assertContains(r, "Yeni kural sürümü kaydedildi")
         self.assertEqual(KuralSurumu.gecerli("YDP").degerler()["asgari_akts"], 24)
+        self.assertEqual(KuralSurumu.gecerli("YDP").dayanaklar()["asgari_akts"], "YDP Md. 5/g")
 
     def test_karar_ekrani(self):
         self.giris(self.koord)

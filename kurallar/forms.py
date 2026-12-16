@@ -5,7 +5,7 @@ from belgeler.models import Belge, BelgeTuru
 from ogrenciler.models import AkademikDonem, AnaDalKaydi, Karar
 from ortak.modeller import OnayDurumu
 
-from .tanimlar import PARAMETRELER
+from .tanimlar import PARAMETRELER, ilk_dayanak, uygulanir_mi
 
 
 class TarihGirdisi(forms.DateInput):
@@ -22,25 +22,28 @@ class SurumFormu(forms.Form):
                               help_text="Senato karar tarihi ve sayısı, değişen maddeler")
     yururluk_baslangic = forms.DateField(label="Yürürlük başlangıcı", widget=TarihGirdisi())
 
-    def __init__(self, *args, onceki=None, **kw):
+    def __init__(self, *args, onceki=None, program_turu="CAP", **kw):
         super().__init__(*args, **kw)
         degerler = {p.anahtar: p.deger for p in onceki.parametreler.all()} if onceki else {}
-        self.parametre_alanlari = []
-        for anahtar, etiket, _tip, *_varsayilan, dayanak in PARAMETRELER:
-            ad = f"p_{anahtar}"
-            self.fields[ad] = forms.CharField(label=etiket, required=False, max_length=300,
-                                              initial=degerler.get(anahtar, ""),
-                                              help_text=f"{dayanak} · Boş bırakılırsa kural uygulanmaz.")
-            self.parametre_alanlari.append(ad)
+        maddeler = onceki.dayanaklar() if onceki else {}
+        self.satirlar = []  # (değer alanı, madde alanı, bu programda uygulanıyor mu)
+        for p in PARAMETRELER:
+            a = p["anahtar"]
+            self.fields[f"p_{a}"] = forms.CharField(
+                label=p["etiket"], required=False, max_length=300, initial=degerler.get(a, ""))
+            self.fields[f"m_{a}"] = forms.CharField(
+                label="Yönerge maddesi", required=False, max_length=300,
+                initial=maddeler.get(a) or ilk_dayanak(a, program_turu))
+            self.satirlar.append((self[f"p_{a}"], self[f"m_{a}"], uygulanir_mi(a, program_turu)))
 
     def degerler(self):
-        return {ad[2:]: self.cleaned_data.get(ad, "") for ad in self.parametre_alanlari}
+        return {p["anahtar"]: self.cleaned_data.get(f"p_{p['anahtar']}", "") for p in PARAMETRELER}
+
+    def maddeler(self):
+        return {p["anahtar"]: self.cleaned_data.get(f"m_{p['anahtar']}", "") for p in PARAMETRELER}
 
     def temel_alanlar(self):
         return [self[a] for a in ("ad", "dayanak", "yururluk_baslangic")]
-
-    def parametreler(self):
-        return [self[a] for a in self.parametre_alanlari]
 
 
 def _donemler(program):

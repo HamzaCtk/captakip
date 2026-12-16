@@ -1,0 +1,43 @@
+/* Form çıktıları: A4 dikey, siyah-beyaz yazdırmaya uygun */
+@font-face { font-family: 'Montserrat'; font-weight: 400; src: url('../fonts/montserrat-latin-ext-400-normal.woff2') format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF; }
+@font-face { font-family: 'Montserrat'; font-weight: 400; src: url('../fonts/montserrat-latin-400-normal.woff2') format('woff2'); unicode-range: U+0000-00FF,U+0131,U+2000-206F; }
+@font-face { font-family: 'Montserrat'; font-weight: 700; src: url('../fonts/montserrat-latin-ext-700-normal.woff2') format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF; }
+@font-face { font-family: 'Montserrat'; font-weight: 700; src: url('../fonts/montserrat-latin-700-normal.woff2') format('woff2'); unicode-range: U+0000-00FF,U+0131,U+2000-206F; }
+@page { size: A4; margin: 14mm 14mm 16mm; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #eef1f6; color: #111; font: 12px/1.45 "Montserrat", "Segoe UI", Arial, sans-serif; }
+.arac-cubugu { display: flex; flex-wrap: wrap; gap: .8rem; align-items: center; justify-content: space-between; padding: .6rem 1rem;
+  background: #0d2d5e; color: #fff; border-bottom: 4px solid #ffc90d; font-size: 14px; }
+.arac-cubugu a { color: #fff; }
+.arac-cubugu button { background: #ffc90d; color: #0d2d5e; border: 0; border-radius: 999px; padding: .45rem 1rem; font: inherit; font-weight: 700; cursor: pointer; }
+.donem-sec { display: flex; gap: .4rem; align-items: center; }
+.donem-sec select { font: inherit; padding: .25rem; }
+.donem-sec button { background: #fff; }
+.sayfa { width: 210mm; max-width: 100%; min-height: 297mm; margin: 1rem auto; background: #fff; padding: 14mm; box-shadow: 0 4px 18px rgba(13,45,94,.12); }
+.form-baslik { text-align: center; margin-bottom: 8mm; }
+.kurum { margin: 0; font-weight: 700; letter-spacing: .08em; }
+h1 { font-size: 15px; margin: .3rem 0 0; letter-spacing: .03em; }
+h2 { font-size: 12.5px; margin: 6mm 0 2mm; }
+table { width: 100%; border-collapse: collapse; margin-bottom: 4mm; }
+th, td { border: 1px solid #333; padding: 1.6mm 2mm; text-align: left; vertical-align: top; }
+.kimlik th { width: 22%; background: #f3f4f6; font-weight: 600; }
+.kimlik th.grup { text-align: center; background: #e5e7eb; }
+.liste thead th, .liste tfoot th { background: #f3f4f6; }
+.liste .bos-satir td { height: 7mm; }
+.sayi { text-align: center; white-space: nowrap; }
+.imza { margin-top: 8mm; }
+.imza th { text-align: center; background: #f3f4f6; }
+.imza td { height: 20mm; text-align: center; vertical-align: bottom; color: #555; }
+.dipnotlar { font-size: 11px; padding-left: 5mm; margin: 0 0 4mm; }
+.dipnotlar li { margin-bottom: 1mm; }
+.not, .kucuk { font-size: 10.5px; }
+.uyari-not { border: 1px solid #b45309; background: #fef3c7; padding: 2mm 3mm; }
+.bos { color: #555; text-align: center; }
+.form-alt { margin-top: 10mm; padding-top: 2mm; border-top: 1px solid #999; font-size: 9.5px; color: #444; }
+@media (max-width: 800px) { .sayfa { padding: 6mm; min-height: 0; } th, td { padding: 1.2mm; } }
+@media print {
+  body { background: #fff; }
+  .arac-cubugu { display: none; }
+  .sayfa { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+  tr { page-break-inside: avoid; }
+}

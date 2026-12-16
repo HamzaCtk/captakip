@@ -159,7 +159,8 @@ def _not_satiri(veri, yapan, islem):
         raise ValidationError(f"{kod or '(boş)'} kodlu ders katalogda yok.")
     donem = _program_donemi(program, veri["donem"])
     harf = (veri.get("harf_notu") or "").strip().upper().replace("İ", "I")
-    if harf and harf not in dict(DersDenemesi.HARF_NOTLARI):
+    from dersler.servisler import harf_notlari
+    if harf and harf not in dict(harf_notlari(program.tur)):
         raise ValidationError(f"Geçersiz harf notu: '{harf}'.")
     od, ek = _ders_listesi_kalemi(program, ders, yapan, islem)
     deneme = deneme_ekle(yapan=yapan, ogrenci_dersi=od, donem=donem, harf_notu=harf, kaynak=Kaynak.AKTARIM)

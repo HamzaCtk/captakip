@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block baslik %}Oturum süresi doldu{% endblock %}
+{% block icerik %}
+<section class="kart dar">
+  <h1>İstek doğrulanamadı</h1>
+  <p>Güvenlik nedeniyle form gönderimi kabul edilmedi. Sayfa uzun süre açık kalmış ya da oturumunuz yenilenmiş olabilir.</p>
+  <p class="soluk kucuk">Sayfayı yenileyip işlemi tekrar deneyin. Sorun sürerse çıkış yapıp yeniden giriş yapın.</p>
+  <a class="dugme" href="/">Ana sayfaya dön</a>
+</section>
+{% endblock %}

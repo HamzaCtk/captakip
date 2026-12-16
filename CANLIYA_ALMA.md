@@ -64,7 +64,7 @@ Neon ve Render'a "GitHub ile giriş" yaparsan ayrıca şifre oluşturman gerekme
 | Language / Runtime | Python 3 |
 | Region | Frankfurt |
 | Build Command | `pip install -r requirements.txt && python manage.py collectstatic --noinput` |
-| Start Command | `python manage.py migrate --noinput && python manage.py demo_verisi --bos-ise && gunicorn config.wsgi --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120` |
+| Start Command | `python manage.py migrate --noinput && python manage.py demo_verisi --bos-ise && python manage.py kurallari_yenile && gunicorn config.wsgi --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120` |
 | Instance Type | **Free** |
 | Health Check Path (Advanced) | `/saglik/` |
 
@@ -81,8 +81,10 @@ Neon ve Render'a "GitHub ile giriş" yaparsan ayrıca şifre oluşturman gerekme
 
 ## 5. Sonradan kod değişirse
 
-GitHub Desktop'ta değişiklikleri gör, alttaki **Summary** kutusuna kısa bir açıklama yaz, **Commit to main** düğmesine bas, sonra **Push origin** düğmesine bas. Render yeni sürümü birkaç dakika içinde kendiliğinden yayına alır.
-Veritabanındaki veriler korunur. Demo verisi yalnızca veritabanı boşken bir kez kurulur.
+GitHub'da depo sayfasında **Add file → Upload files** ile değişen dosyaları (klasör yapısını koruyarak) sürükle ve **Commit changes** düğmesine bas. Ya da GitHub Desktop'ta **Commit to main** ve **Push origin** kullan. Render yeni sürümü birkaç dakika içinde kendiliğinden yayına alır.
+- Veritabanındaki veriler korunur. Demo verisi yalnızca veritabanı boşken bir kez kurulur.
+- Açılışta `migrate` yeni tabloları/sütunları ekler, `kurallari_yenile` açık programları yürürlükteki kural sürümüyle yeniden değerlendirir (eski değerlendirmeler silinmez).
+- **Sunumdan önce son dakika değişikliği yapma.** Değişiklikten sonra Render'da "Live" yazısını ve üç girişi mutlaka dene.
 
 ## Nasıl çalışıyor? (sunumda sorulursa)
 
@@ -95,3 +97,4 @@ Veritabanındaki veriler korunur. Demo verisi yalnızca veritabanı boşken bir 
   - statik dosyaları WhiteNoise sunar
   - gizli anahtar ve şifreler yalnızca ortam değişkenlerinden okunur
 - `/saglik/` adresi, Render'ın "site ayakta mı" kontrolü içindir; sadece `ok` döner.
+- `kurallari_yenile`: son değerlendirmesi eski kural sürümüyle yapılmış açık programları yeni sürümle yeniden değerlendirir.

@@ -1,0 +1,6 @@
+{% load takip %}<table class="kimlik">
+  <tr><th>{{ program_adi }} Öğrenci No</th><td>{{ ogrenci.ogrenci_no }}</td><th>Adı Soyadı</th><td>{{ ogrenci.ad_soyad }}</td></tr>
+  <tr><th colspan="2" class="grup">ANA DAL</th><th colspan="2" class="grup">{{ program_adi|tr_buyuk }}</th></tr>
+  <tr><th>Fakültesi</th><td>{{ ogrenci.ana_dal_bolumu.fakulte }}</td><th>Fakültesi</th><td>{{ fakulte }}</td></tr>
+  <tr><th>Bölümü / Anabilim Dalı</th><td>{{ ogrenci.ana_dal_bolumu.ad }}</td><th>Bölümü / Anabilim Dalı</th><td>{{ bolum }}</td></tr>
+</table>

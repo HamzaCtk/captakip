@@ -1,6 +1,6 @@
 # ÇAP / YDP Takip Sistemi: Proje Durumu (devir notu)
 
-Son güncelleme: 15 Ekim 2026. Bu dosya, projeye yeni bir sohbette (Claude Projeler) kaldığı yerden devam edebilmek için yazıldı.
+Son güncelleme: 14 Aralık 2026 (final). Bu dosya, projeye yeni bir sohbette (Claude Projeler) kaldığı yerden devam edebilmek için yazıldı.
 
 ## Öğrenci ve ders
 - Hamza Çeliktürk, 213301056
@@ -20,7 +20,7 @@ Son güncelleme: 15 Ekim 2026. Bu dosya, projeye yeni bir sohbette (Claude Proje
 - Teknoloji: Django 5.2, Python 3.13, SQLite (`CAPTAKIP_DB=postgres` ile PostgreSQL'e hazır).
 - Kurulum: `KURULUM.md`. Device Guard yüzünden pip şöyle çalıştırılmalı: `python -m pip install -r requirements.txt`.
 - Çalıştırma: `python manage.py runserver`, ardından tarayıcıda http://127.0.0.1:8000
-- Testler: `python manage.py test` (198 test, SQLite ve PostgreSQL'de hepsi geçiyor; `testleri_calistir.bat`)
+- Testler: `python manage.py test` (225 test, SQLite ve PostgreSQL'de hepsi geçiyor; `testleri_calistir.bat`)
 - Başlangıç verisi: `python manage.py baslangic_verisi --ornek`
   - Bölümler, dönemler (2022–2028), 25 derslik katalog ve EEM→BM ÇAP protokolünü (28 kalem, 135 AKTS) kurar.
   - Kural sürümlerini oluşturur.
@@ -150,11 +150,38 @@ Seçim: **Render (web, ücretsiz) + Neon (PostgreSQL, ücretsiz, süresiz)**, ko
   sızıyordu (`toplu_islem(..., ayri=True)` + yalnızca var olan programlar değerlendirilir).
 - `README.md`: GitHub ana sayfası (özellik/durum tablosu).
 
+## Final: ara sınav geri bildirimine göre yapılanlar (Aralık 2026)
+Hocanın "ara sınavda gördüğüm genel eksikler" listesine göre:
+- **Kurallar:** Her eşik, dayandığı **yönerge maddesiyle** birlikte sürümde saklanır (`KuralParametresi.dayanak`).
+  Yeni sürüm formunda her eşiğin yanında madde alanı var; değeri dolu eşikte madde zorunlu. Uyarının dayanağı
+  koddan değil sürümden gelir. Madde değişirse uyarı yeni kayıtla açılır, eskisi kalır.
+  - ÇAP program ortalaması kuralı: Y.Ö.K. Md. 17/4 (70, bir defalık 65) → YÖK dönüşüm tablosuyla 2,72 / 2,50,
+    "bir defalık düşüş" kuralı (üst üste değil). YDP: üst üste 2 dönem 2,00.
+  - Ana dal GANO bir defalık düşüşte 2,50'nin de altına inerse KRİTİK (YÖK ile tutarlı yorum; alan boşaltılırsa
+    yönergenin harfiyen okuması uygulanır).
+  - Yeni kurallar: dönem sonu transkript eksikliği (CSV ile aktarılan geçmiş hariç), ana dal dondurma izleme (açılıp kapatılabilir).
+  - Harf notları ve geçer notlar sürümden okunur (formlar, not girişi, CSV).
+  - `kurallar/migrations/0003`: var olan veritabanında (canlı) eski parametreler değiştirilemediği için
+    **maddeli yeni sürüm** açar, eskisini bir gün önce kapatır. `kurallari_yenile` komutu açılışta çalışır.
+- **İşlem kaydı ekranı** (`/islem-kaydi/`, `denetim/views.py`): koordinatör ve bölüm başkanı; öğrenci, işlem,
+  kullanıcı ve tarih filtresi; eski→yeni değişiklik Türkçe (`denetim/okunur.py`); CSV indirme (formül korumalı).
+- **Form çıktıları** (`ogrenciler/formlar.py`, `templates/formlar/`): Ders Kayıt Formu (FORM01 / YDP), Kabul ve Ders
+  Protokol Formu (dipnotlu), Özel Şartlı Derslerin Muafiyeti Formu, not durum belgesi, kurul kararı bilgi formu.
+  Yazdır düğmesi `static/js/yazdir.js` (CSP satır içi betiğe izin vermez).
+- **Ders takibi:** öğrenci kartında tamamlanan/kalan ders sayısı, numaralı protokol dipnotları, "slot" yerine "Seçmeli".
+- **Hata sayfaları:** Türkçe 400, 403, CSRF (403_csrf.html), 404, 405 (ara katman), 500.
+- **Arayüz:** mobilde sekme ve kimlik başlığı taşması giderildi; kural ayarlarında yalnızca ilgili programın
+  eşikleri ve Türkçe biçimli değerler (2,72); önceki sürümlerin değerleri de görünür.
+- **Belgeler:** `docs/TASARIM_ACIKLAMASI.md` + `docs/Tasarim_Aciklamasi.pdf` (mimari, veri modeli, kurallar ve
+  çelişkiler, testler, güvenlik). README güncel. Testler: 225 (yeni: `kurallar/tests_madde.py`, `denetim/tests.py`).
+- **Yönerge çelişkileri** (hocaya bildirilecek): Tasarım açıklaması bölüm 4.4.
+
 ## Sıradaki adımlar (yapılacaklar)
-- Hamza'nın incelemesi ve eksik listesi.
-- İsteğe bağlı: ana Proje ve Tasarım Raporu'nu güncellemek (rapor "17 test" diyor, şu an 198; bazı güvenlik maddeleri
-  "uygulanacak" yazıyor ama yapıldı). Gövdenin kaynak HTML'i kayıp; güncellemek için yeniden yazılması gerekir.
+- Değişen dosyaları GitHub'a yüklemek, Render'da "Live" ve üç girişi denemek.
+- Sunum provası (`DEMO_SENARYOSU.md`).
+- Hocadan yönerge çelişkileri hakkında yanıt gelirse kural ayarlarından yeni sürüm girmek (kod değişmez).
 
 ## Bilinen notlar
 - ÇAP yönergesi 20.05.2026'da yürürlüğe girdi; bu tarihten önceki tarihlerle ÇAP değerlendirmesi yapılmaz.
-- ÇAP program not ortalaması eşiği (100 üzerinden 70'in 4'lük karşılığı) bilerek boş bırakıldı. Koordinatör "Kurallar" sayfasından yeni sürümle girer; o zamana kadar BİLGİ uyarısı çıkar.
+- Canlıda 0003 göçü maddeli sürümü yükleme günü başlatır. Sunumda yeni sürüm girerken yürürlük tarihi bu tarihten
+  **sonra** olmalı (ör. ertesi gün); aynı gün girilirse sistem "bu tarihte başlayan sürüm var" der.

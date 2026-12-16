@@ -105,6 +105,18 @@ def gecer_notlar(program_turu=None):
     return settings.GECER_HARF_NOTLARI
 
 
+def harf_notlari(program_turu=None):
+    """Seçilebilecek harf notları ve 4'lük karşılıkları: yürürlükteki kural
+    sürümündeki "harf notlarının karşılıkları" parametresinden okunur."""
+    if program_turu:
+        from kurallar.models import KuralSurumu
+        surum = KuralSurumu.gecerli(program_turu)
+        puanlar = surum.degerler().get("harf_puanlari") if surum else None
+        if puanlar:
+            return [(h, f"{h} ({p:.2f})".replace(".", ",")) for h, p in puanlar.items()]
+    return DersDenemesi.HARF_NOTLARI
+
+
 def sonuc_hesapla(harf_notu, program_turu=None):
     return DersDenemesi.Durum.GECTI if harf_notu in gecer_notlar(program_turu) else DersDenemesi.Durum.KALDI
 
@@ -185,6 +197,8 @@ def deneme_ekle(*, yapan, ogrenci_dersi, donem, durum=None, harf_notu="", kaynak
         durum, harf_notu = DersDenemesi.Durum.ALINDI, ""
     else:
         _koordinator_mu(yapan)
+        if harf_notu and harf_notu not in dict(harf_notlari(program.tur)):
+            raise ValidationError("Geçersiz harf notu.")
         if harf_notu:
             durum = sonuc_hesapla(harf_notu, program.tur)
         durum = durum or DersDenemesi.Durum.ALINDI
@@ -214,7 +228,7 @@ def not_gir(*, yapan, deneme, harf_notu, request=None):
     """Öğrenci dönem sonu notunu girer; koordinatör onaylayınca işlenir."""
     deneme = DersDenemesi.objects.select_for_update().get(pk=deneme.pk)  # güncel hâli
     _ogrencinin_kendi_programi(yapan, deneme.ogrenci_dersi.program_kaydi)
-    if harf_notu not in dict(DersDenemesi.HARF_NOTLARI):
+    if harf_notu not in dict(harf_notlari(deneme.ogrenci_dersi.program_kaydi.tur)):
         raise ValidationError("Geçersiz harf notu.")
     if not deneme.not_girilebilir_mi:
         raise ValidationError("Bu ders için şu anda not girilemez.")
@@ -321,6 +335,8 @@ def deneme_duzelt(*, yapan, deneme, donem, harf_notu, gerekce, request=None):
     deneme = DersDenemesi.objects.select_for_update().get(pk=deneme.pk)
     if deneme.onay_durumu != OnayDurumu.ONAYLANDI:
         raise ValidationError("Yalnızca onaylı kayıtlar düzeltilir; bekleyen kaydı onaylayın veya reddedin.")
+    if harf_notu and harf_notu not in dict(harf_notlari(_program(deneme).tur)):
+        raise ValidationError("Geçersiz harf notu.")
     eski = _ozet(deneme)
     deneme.donem = donem
     deneme.harf_notu = harf_notu or ""

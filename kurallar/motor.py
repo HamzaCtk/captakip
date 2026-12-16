@@ -79,6 +79,17 @@ def _girdi_topla(program, p, tarih):
         if top_akts:
             ortalamalar.append({"donem": str(d), "sira": d.sira, "gano": round(top_puan / top_akts, 2)})
 
+    # Ders alınan, bitmiş dönemlerden not belgesi yüklenmemiş olanlar
+    from belgeler.models import Belge, BelgeTuru
+    yuklenen = set(Belge.objects.filter(ogrenci=program.ogrenci, tur=BelgeTuru.TRANSKRIPT)
+                   .exclude(onay_durumu__in=[OnayDurumu.REDDEDILDI, OnayDurumu.IPTAL])
+                   .values_list("donem__sira", flat=True))
+    # (CSV ile aktarılan geçmiş kayıtların belgesi eski arşivdedir; onlar için istenmez)
+    from ortak.modeller import Kaynak
+    biten = {d.donem.sira: str(d.donem) for d in onayli_denemeler
+             if d.kaynak != Kaynak.AKTARIM and (guncel is None or d.donem.sira < guncel.sira)}
+    transkript_eksik = [biten[s] for s in sorted(biten) if s not in yuklenen]
+
     ozet = program.akts_ozeti()
     aktif_kalemler = [od for od in dersler if od.liste_durumu != OgrenciDersi.ListeDurumu.CIKARILDI]
     return {
@@ -92,56 +103,70 @@ def _girdi_topla(program, p, tarih):
         "program_gano": ortalamalar,
         "akts": ozet,
         "ders_sayisi": len(aktif_kalemler),
+        "transkript_eksik": transkript_eksik,
     }
 
 
 # --- Kurallar -----------------------------------------------------------------
+# Her kural fonksiyonu (girdi, değerler) alır ve (seviye, mesaj) listesi döndürür.
+# Eşikler ve yönerge maddeleri koddan değil, kural sürümünden gelir.
 
-def k_ana_dal_gano(g, p, ad):
-    esik = p.get("ana_gano_esik")
-    if esik is None or not g["ana_dal"]:
+def _esik_denetimi(seri, esik, tolerans, izin, ardisik, ad):
+    """Ortalama serisini (dönem sonu değerleri, eskiden yeniye) bir eşikle denetler.
+
+    ardisik dolu  → "üst üste N dönem eşiğin altında" kuralı (YDP Md. 7/6)
+    ardisik boş   → "eşiğin altına en fazla `izin` kez düşebilir, bir defalık
+                     düşüşte de `tolerans` değerinin altına inemez" kuralı
+                     (ÇAP Md. 9/e, YDP Md. 7/5, Y.Ö.K. Yön. Md. 17/4)
+    """
+    if esik is None or not seri:
         return []
-    son = g["ana_dal"][-1]
-    if son["gano"] >= esik:
+    son = seri[-1]
+    if son >= esik:
         return []
-    dusus = sum(1 for k in g["ana_dal"] if k["gano"] < esik)
-    izin = p.get("ana_gano_izin_sayisi") or 0
-    tol = p.get("ana_gano_tolerans_esik")
+    if ardisik:
+        sayi = 0
+        for deger in reversed(seri):
+            if deger >= esik:
+                break
+            sayi += 1
+        if sayi >= ardisik:
+            return [(KRITIK, f"{ad} {_virgul(son)}: {sayi} dönem üst üste {_virgul(esik)} sınırının altında. "
+                             "Kayıt silme koşulu oluştu; kurul kararı gerekir.")]
+        return [(UYARI, f"{ad} {_virgul(son)}: {_virgul(esik)} sınırının altında ({sayi}/{ardisik} dönem). "
+                        "Gelecek dönem de altında kalırsa kayıt silme koşulu oluşur.")]
+    dusus = sum(1 for x in seri if x < esik)
+    izin = izin or 0
     if dusus > izin:
-        return [(KRITIK, f"Ana dal GANO {_virgul(son['gano'])} — {dusus}. kez {_virgul(esik)} sınırının altında. "
-                         "Kayıt silme koşulu oluştu; kurul kararı gerekir.", ad)]
-    ek = f" ({_virgul(tol)} toleransı içinde)" if tol is not None and son["gano"] >= tol else ""
-    return [(UYARI, f"Ana dal GANO {_virgul(son['gano'])} — {_virgul(esik)} sınırının altında{ek}. "
-                    f"Bir defalık hak kullanıldı ({dusus}/{izin}); tekrarı kayıt silme koşuludur.", ad)]
+        return [(KRITIK, f"{ad} {_virgul(son)}: {dusus}. kez {_virgul(esik)} sınırının altında. "
+                         "Kayıt silme koşulu oluştu; kurul kararı gerekir.")]
+    if tolerans is not None and son < tolerans:
+        return [(KRITIK, f"{ad} {_virgul(son)}: bir defalık düşüşte inilebilecek en alt değerin "
+                         f"({_virgul(tolerans)}) de altında. Kayıt silme koşulu oluştu; kurul kararı gerekir.")]
+    ek = f", {_virgul(tolerans)} alt değerinin üstünde" if tolerans is not None else ""
+    return [(UYARI, f"{ad} {_virgul(son)}: {_virgul(esik)} sınırının altında{ek}. Bir defalık hak kullanıldı "
+                    f"({dusus}/{izin}); yeniden düşmesi kayıt silme koşuludur.")]
 
 
-def k_program_gano(g, p, ad):
+def k_ana_dal_gano(g, p):
+    seri = [k["gano"] for k in g["ana_dal"]]
+    return _esik_denetimi(seri, p.get("ana_gano_esik"), p.get("ana_gano_tolerans_esik"),
+                          p.get("ana_gano_izin_sayisi"), None, "Ana dal GANO")
+
+
+def k_program_gano(g, p):
     esik = p.get("program_gano_esik")
     if esik is None:
         if g["tur"] == "CAP" and g["program_gano"]:
-            return [(BILGI, "ÇAP not ortalaması sınırının (100 üzerinden 70) 4'lük karşılığı kural ayarlarına "
-                            "girilmedi; bu kural kontrol edilmedi.", ad)]
+            return [(BILGI, "Program not ortalaması sınırının 4'lük karşılığı bu kural sürümünde tanımlı değil; "
+                            "kural ayarlarından girildiğinde denetlenecek.")]
         return []
-    if not g["program_gano"]:
-        return []
-    son = g["program_gano"][-1]
-    if son["gano"] >= esik:
-        return []
-    ardisik = 0
-    for kayit in reversed(g["program_gano"]):
-        if kayit["gano"] < esik:
-            ardisik += 1
-        else:
-            break
-    sinir = p.get("program_gano_ardisik_donem") or 1
-    if ardisik >= sinir:
-        return [(KRITIK, f"Program not ortalaması {_virgul(son['gano'])} — {ardisik} dönem üst üste "
-                         f"{_virgul(esik)} altında. Kayıt silme koşulu oluştu.", ad)]
-    return [(UYARI, f"Program not ortalaması {_virgul(son['gano'])}, {_virgul(esik)} altında "
-                    f"({ardisik}/{sinir} dönem).", ad)]
+    seri = [k["gano"] for k in g["program_gano"]]
+    return _esik_denetimi(seri, esik, p.get("program_gano_tolerans_esik"), p.get("program_gano_izin_sayisi"),
+                          p.get("program_gano_ardisik_donem"), "Program not ortalaması")
 
 
-def k_ders_almama(g, p, ad):
+def k_ders_almama(g, p):
     sinir = p.get("ders_almama_donem")
     if not sinir or g["guncel_sira"] is None:
         return []
@@ -154,50 +179,63 @@ def k_ders_almama(g, p, ad):
         seri += 1
     if seri >= sinir:
         return [(KRITIK, f"Son {seri} dönem üst üste ders alınmadı (kayıt dondurma/izin yok). "
-                         "Kayıt silme koşulu oluştu.", ad)]
+                         "Kayıt silme koşulu oluştu.")]
     if seri == sinir - 1 and seri > 0:
-        return [(UYARI, "Geçen dönem ders alınmadı. Bu dönem de ders alınmazsa kayıt silme koşulu oluşur.", ad)]
+        return [(UYARI, f"Üst üste {seri} dönem ders alınmadı. Sınır {sinir} dönem; bu dönem de ders "
+                        "alınmazsa kayıt silme koşulu oluşur.")]
     return []
 
 
-def k_sure(g, p, ad):
-    bulgular = []
+def k_sure(g, p):
     azami = p.get("azami_yariyil")
     yariyil = len(g["donemler"])
-    if azami:
-        if yariyil > azami:
-            bulgular.append((KRITIK, f"Azami öğrenim süresi aşıldı ({yariyil}/{azami} yarıyıl).", ad))
-        elif yariyil >= azami - 1:
-            bulgular.append((UYARI, f"Azami öğrenim süresine yaklaşıldı ({yariyil}/{azami} yarıyıl).", ad))
+    if not azami:
+        return []
+    if yariyil > azami:
+        return [(KRITIK, f"Azami öğrenim süresi aşıldı ({yariyil}/{azami} yarıyıl).")]
+    if yariyil == azami:
+        return [(UYARI, f"Azami öğrenim süresinin son yarıyılı ({yariyil}/{azami}).")]
+    return []
+
+
+def k_ek_sure(g, p):
     ek = p.get("ek_sure_yariyil")
     mezun = next((k for k in g["ana_dal"] if k["durum"] == "MEZUN"), None)
-    if ek is not None and mezun and g["guncel_sira"] is not None:
-        gecen = sum(1 for d in g["donemler"] if d["sira"] > mezun["sira"])
-        if gecen > ek:
-            bulgular.append((KRITIK, f"Ana dal mezuniyetinden sonraki ek süre aşıldı ({gecen}/{ek} yarıyıl).", ad))
-        else:
-            bulgular.append((BILGI, f"Ana daldan mezun; ek süre kullanılıyor ({gecen}/{ek} yarıyıl).", ad))
-    return bulgular
+    if ek is None or not mezun or g["guncel_sira"] is None:
+        return []
+    gecen = sum(1 for d in g["donemler"] if d["sira"] > mezun["sira"])
+    if gecen > ek:
+        return [(KRITIK, f"Ana dal mezuniyetinden sonraki ek süre aşıldı ({gecen}/{ek} yarıyıl).")]
+    return [(BILGI, f"Ana daldan mezun; ek süre kullanılıyor ({gecen}/{ek} yarıyıl).")]
 
 
-def k_asgari_yuk(g, p, ad):
+def k_asgari_yuk(g, p):
     ders, akts = p.get("asgari_ders"), p.get("asgari_akts")
     if not ders and not akts:
         return []
     if (ders and g["ders_sayisi"] < ders) or (akts and g["akts"]["toplam"] < akts):
         return [(UYARI, f"Ders listesi asgari şartı karşılamıyor: {g['ders_sayisi']} ders, "
-                        f"{g['akts']['toplam']} AKTS (en az {ders} ders ve {akts} AKTS).", ad)]
+                        f"{g['akts']['toplam']} AKTS (en az {ders or 0} ders ve {akts or 0} AKTS).")]
     return []
 
 
-def k_ana_dal_dondurma(g, p, ad):
+def k_ana_dal_dondurma(g, p):
+    if not p.get("ana_dal_dondurma_izle"):
+        return []
     if g["ana_dal"] and g["ana_dal"][-1]["durum"] == "DONDURULDU" and g["program_durumu"] == "AKTIF":
         return [(UYARI, "Ana dalda kayıt dondurulmuş; bu programda da dondurulmuş sayılır. "
-                        "İlgili kurul kararını sisteme işleyin.", ad)]
+                        "İlgili kurul kararını sisteme işleyin.")]
     return []
 
 
-def k_tamamlama(g, p, ad):
+def k_transkript(g, p):
+    if not p.get("donem_sonu_transkript") or not g.get("transkript_eksik"):
+        return []
+    donemler = ", ".join(g["transkript_eksik"])
+    return [(UYARI, f"Ders alınan dönemin not belgesi (transkript) yüklenmedi: {donemler}.")]
+
+
+def k_tamamlama(g, p):
     a = g["akts"]
     if not a["toplam"] or a["tamamlanan"] < a["toplam"]:
         return []
@@ -206,28 +244,31 @@ def k_tamamlama(g, p, ad):
     if g["tur"] == "CAP":
         esik = p.get("mezuniyet_ana_gano")
         if not mezun:
-            return [(BILGI, "Tüm ÇAP dersleri tamamlandı. Diploma için ana dal mezuniyeti bekleniyor.", ad)]
+            return [(BILGI, "Tüm ÇAP dersleri tamamlandı. Diploma için ana dal mezuniyeti bekleniyor.")]
         if esik is not None and son_ana["gano"] < esik:
             return [(UYARI, f"Dersler tamam, ancak ana dal mezuniyet GANO'su {_virgul(son_ana['gano'])} "
-                            f"< {_virgul(esik)}; diploma koşulu sağlanmıyor.", ad)]
-        return [(BILGI, "Diploma koşulları sağlanıyor. Mezuniyet kararını işleyebilirsiniz.", ad)]
+                            f"< {_virgul(esik)}; diploma koşulu sağlanmıyor.")]
+        return [(BILGI, "Diploma koşulları sağlanıyor. Mezuniyet kararını işleyebilirsiniz.")]
     esik = p.get("bitirme_program_gano")
     pg = g["program_gano"][-1]["gano"] if g["program_gano"] else None
     if esik is not None and pg is not None and pg < esik:
-        return [(UYARI, f"Yan dal dersleri tamam, ancak not ortalaması {_virgul(pg)} < {_virgul(esik)}.", ad)]
+        return [(UYARI, f"Yan dal dersleri tamam, ancak not ortalaması {_virgul(pg)} < {_virgul(esik)}.")]
     if not mezun:
-        return [(BILGI, "Tüm yan dal dersleri tamamlandı. Sertifika için ana dal mezuniyeti bekleniyor.", ad)]
-    return [(BILGI, "Sertifika koşulları sağlanıyor. Sertifika kararını işleyebilirsiniz.", ad)]
+        return [(BILGI, "Tüm yan dal dersleri tamamlandı. Sertifika için ana dal mezuniyeti bekleniyor.")]
+    return [(BILGI, "Sertifika koşulları sağlanıyor. Sertifika kararını işleyebilirsiniz.")]
 
 
+# (kural adı, fonksiyon, {program türü: maddesi gösterilecek parametre})
 KURALLAR = [
-    ("ana_dal_gano", k_ana_dal_gano, {"CAP": "ÇAP Md. 9/e", "YDP": "YDP Md. 7/5"}),
-    ("program_gano", k_program_gano, {"CAP": "Y.Ö.K. Yön. Md. 17/4", "YDP": "YDP Md. 7/6"}),
-    ("ders_almama", k_ders_almama, {"CAP": "ÇAP Md. 9/d", "YDP": "YDP Md. 7/4"}),
-    ("sure", k_sure, {"CAP": "ÇAP Md. 8/d · 2547 s. K. Md. 44/c", "YDP": "YDP Md. 7/9"}),
-    ("asgari_yuk", k_asgari_yuk, {"CAP": "", "YDP": "YDP Md. 5/g"}),
-    ("ana_dal_dondurma", k_ana_dal_dondurma, {"CAP": "ÇAP Md. 9/ç", "YDP": "YDP Md. 7/2"}),
-    ("tamamlama", k_tamamlama, {"CAP": "ÇAP Md. 8/c-ç", "YDP": "YDP Md. 7/8"}),
+    ("ana_dal_gano", k_ana_dal_gano, {"CAP": "ana_gano_esik", "YDP": "ana_gano_esik"}),
+    ("program_gano", k_program_gano, {"CAP": "program_gano_esik", "YDP": "program_gano_esik"}),
+    ("ders_almama", k_ders_almama, {"CAP": "ders_almama_donem", "YDP": "ders_almama_donem"}),
+    ("sure", k_sure, {"CAP": "azami_yariyil", "YDP": "azami_yariyil"}),
+    ("ek_sure", k_ek_sure, {"CAP": "ek_sure_yariyil", "YDP": "ek_sure_yariyil"}),
+    ("asgari_yuk", k_asgari_yuk, {"CAP": "asgari_ders", "YDP": "asgari_ders"}),
+    ("ana_dal_dondurma", k_ana_dal_dondurma, {"CAP": "ana_dal_dondurma_izle", "YDP": "ana_dal_dondurma_izle"}),
+    ("transkript", k_transkript, {"CAP": "donem_sonu_transkript", "YDP": "donem_sonu_transkript"}),
+    ("tamamlama", k_tamamlama, {"CAP": "mezuniyet_ana_gano", "YDP": "bitirme_program_gano"}),
 ]
 
 
@@ -243,10 +284,12 @@ def degerlendir(program, tetikleyen, yapan=None, tarih=None):
     if surum is None:
         return None
     p = surum.degerler()
+    maddeler = surum.dayanaklar()
     g = _girdi_topla(program, p, tarih)
     bulgular = []
-    for anahtar, fonk, dayanaklar in KURALLAR:
-        for seviye, mesaj, dayanak in fonk(g, p, dayanaklar.get(program.tur, "")):
+    for anahtar, fonk, madde_param in KURALLAR:
+        dayanak = (maddeler.get(madde_param.get(program.tur)) or "")[:200]  # Uyari.dayanak en fazla 200
+        for seviye, mesaj in fonk(g, p):
             bulgular.append({"kural": anahtar, "seviye": seviye, "mesaj": mesaj, "dayanak": dayanak})
 
     kayit = KuralDegerlendirmesi.objects.create(program_kaydi=program, surum=surum, tetikleyen=tetikleyen,
@@ -262,8 +305,8 @@ def _uyarilari_esitle(program, kayit, bulgular, yapan):
         ayni = next((u for u in mevcut if u.kural == b["kural"] and u.seviye == b["seviye"]), None)
         if ayni:
             gorulen.add(ayni.pk)
-            if ayni.mesaj != b["mesaj"] and ayni.durum == Uyari.Durum.ACIK:
-                # Aynı uyarının güncel değerlerle yeni kaydı açılır; eskisi kapanır
+            if (ayni.mesaj != b["mesaj"] or ayni.dayanak != b["dayanak"]) and ayni.durum == Uyari.Durum.ACIK:
+                # Aynı uyarının güncel değer/maddeyle yeni kaydı açılır; eskisi kapanır (silinmez)
                 _gecersiz(ayni, yapan, "Değerler güncellendi")
             else:
                 continue

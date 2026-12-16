@@ -5,7 +5,7 @@ from dersler import views_onay
 from kurallar import views as kural_views
 from mesajlar import views as mesaj_views
 
-from . import views
+from . import formlar, views
 
 urlpatterns = [
     path("", views.ogrenci_listesi, name="ogrenci_listesi"),
@@ -30,5 +30,10 @@ urlpatterns = [
     path("<str:ogrenci_no>/mesajlar/", mesaj_views.konusma, name="konusma"),
     path("<str:ogrenci_no>/mesajlar/gonder/", mesaj_views.mesaj_gonder, name="mesaj_gonder"),
     path("<str:ogrenci_no>/mesajlar/<int:pk>/ek/", mesaj_views.ek_indir, name="mesaj_ek_indir"),
+    path("<str:ogrenci_no>/form/ders-kayit/", formlar.ders_kayit_formu, name="form_ders_kayit"),
+    path("<str:ogrenci_no>/form/protokol/", formlar.protokol_formu, name="form_protokol"),
+    path("<str:ogrenci_no>/form/muafiyet/", formlar.muafiyet_formu, name="form_muafiyet"),
+    path("<str:ogrenci_no>/form/not-belgesi/", formlar.not_belgesi, name="form_not_belgesi"),
+    path("<str:ogrenci_no>/form/karar/<int:pk>/", formlar.karar_formu, name="form_karar"),
     path("<str:ogrenci_no>/kayit/<str:tur>/<int:pk>/<str:eylem>/", views_onay.kayit_islemi, name="kayit_islemi"),
 ]

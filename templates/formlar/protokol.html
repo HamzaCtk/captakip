@@ -1,0 +1,30 @@
+{% extends "formlar/_temel.html" %}{% load takip %}
+{% block baslik %}Kabul ve Ders Protokol Formu{% endblock %}
+{% block form_adi %}{% if cap %}ÇİFT ANADAL{% else %}YAN DAL{% endif %} KABUL ve DERS PROTOKOL FORMU{% endblock %}
+{% block icerik %}
+{% include "formlar/_kimlik.html" %}
+<h2>ÖĞRENCİNİN {% if cap %}ÇİFT ANADAL{% else %}YAN DAL{% endif %} PROGRAMINDA ALACAĞI DERSLER</h2>
+{% if program.protokol %}<p class="kucuk">Protokol: {{ program.protokol }} · Kabul dönemi: {{ program.kabul_donemi }}</p>{% endif %}
+<table class="liste">
+  <thead><tr><th>Ders Kodu</th><th>Kredisi (AKTS)</th><th>Ders Adı</th><th>Durum</th></tr></thead>
+  <tbody>
+  {% for k in kalemler %}
+    <tr><td>{{ k.ders.kod|default:"" }}</td><td class="sayi">{{ k.akts }}</td>
+      <td>{% if k.ders %}{{ k.ders.ad|tr_buyuk }}{% if k.doldurdugu_slot_id %} <span class="kucuk">({{ k.slot_aciklama }})</span>{% endif %}{% else %}{{ k.slot_aciklama|tr_buyuk }}{% endif %}{% if k.dipnot %}<sup>{{ k.dipnot }}</sup>{% endif %}</td>
+      <td class="kucuk">{{ k.gorunen_durum }}</td></tr>
+  {% empty %}<tr><td colspan="4" class="bos">Ders listesi boş.</td></tr>{% endfor %}
+  </tbody>
+  <tfoot><tr><th>Toplam</th><th class="sayi">{{ toplam_akts }}</th><th colspan="2"></th></tr></tfoot>
+</table>
+{% if bekleyen %}<p class="uyari-not">Koordinatör onayı bekleyen seçim{{ bekleyen|length|pluralize:",ler" }}: {% for k in bekleyen %}{{ k.ders.kod }} {{ k.ders.ad }}{% if k.slot_aciklama %} ({{ k.slot_aciklama }}){% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}. Onaylanınca forma işlenir.</p>{% endif %}
+{% if dipnotlar %}
+<ol class="dipnotlar">{% for no, metin in dipnotlar %}<li value="{{ no }}">{{ metin }}</li>{% endfor %}</ol>
+{% endif %}
+<table class="imza">
+  <tr><th>Öğrenci</th><th>{% if cap %}Anadal{% else %}Ana Dal{% endif %} Danışmanı</th><th>{% if cap %}Anadal{% else %}Ana Dal{% endif %} Bölüm/Anabilim Dalı Başkanı</th></tr>
+  <tr><td>İmza</td><td>İmza</td><td>İmza</td></tr>
+  <tr><th>{% if cap %}Çift Anadal{% else %}Yan Dal{% endif %} Koordinatörü</th><th>{% if cap %}Çift Anadal{% else %}Yan Dal{% endif %} Bölüm/Anabilim Dalı Başkanı</th><th>Tarih</th></tr>
+  <tr><td>İmza</td><td>İmza</td><td></td></tr>
+</table>
+<p class="not">Not: Bu form dört nüsha olarak düzenlenecek; bir tanesi öğrenci, bir tanesi {% if cap %}anadal{% else %}ana dal{% endif %} danışmanı, bir tanesi {% if cap %}çift anadal{% else %}yan dal{% endif %} koordinatörü, bir tanesi de {% if cap %}çift anadal{% else %}yan dal{% endif %} bölüm/anabilim dalı başkanlığı tarafından saklanacaktır.</p>
+{% endblock %}

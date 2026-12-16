@@ -1,0 +1,24 @@
+{% extends "formlar/_temel.html" %}
+{% block baslik %}Özel Şartlı Derslerin Muafiyeti Formu{% endblock %}
+{% block form_adi %}ÖZEL ŞARTLI DERSLERİN MUAFİYETİ FORMU{% endblock %}
+{% block icerik %}
+{% include "formlar/_kimlik.html" %}
+<p>Protokolün alt kısmında numaralandırılmış özel şartlardan aşağıda işaretli olanları sağladığımdan, ilgili derslerden {% if cap %}çift anadal{% else %}yan dal{% endif %} programında muaf sayılmak istiyorum.</p>
+<table class="liste">
+  <thead><tr><th>No</th><th>Muaf sayılacak ders / yuva</th><th>AKTS</th><th>Özel şart</th><th>Sistemdeki durum</th></tr></thead>
+  <tbody>
+  {% for k in kalemler %}
+    <tr><td class="sayi">{{ k.dipnot|default:"—" }}</td>
+      <td>{% if k.ders %}{{ k.ders.kod }} {{ k.ders.ad }}{% else %}{{ k.slot_aciklama }}{% endif %}</td>
+      <td class="sayi">{{ k.akts }}</td>
+      <td class="kucuk">{{ k.protokol_kalemi.ozel_sart|default:"Kurul kararıyla muafiyet" }}</td>
+      <td class="kucuk">{% if k.liste_durumu == "MUAF" %}Muaf sayıldı{% if k.gerekce %}: {{ k.gerekce }}{% endif %}{% else %}Muafiyet işlenmedi{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5" class="bos">Ders listesinde özel şartlı kalem yok.</td></tr>{% endfor %}
+  </tbody>
+</table>
+<table class="imza">
+  <tr><th>Öğrenci</th><th>{% if cap %}Anadal{% else %}Ana Dal{% endif %} Danışmanı</th><th>{% if cap %}Çift Anadal{% else %}Yan Dal{% endif %} Koordinatörü</th></tr>
+  <tr><td>İmza</td><td>İmza</td><td>İmza</td></tr>
+</table>
+<p class="not">Not: Bu form iki nüsha olarak düzenlenir; bir nüsha öğrencide kalır, bir nüsha {% if cap %}çift anadal{% else %}yan dal{% endif %} koordinatörlüğüne bırakılır. Muafiyet mezuniyetten önce başvurulur.</p>
+{% endblock %}

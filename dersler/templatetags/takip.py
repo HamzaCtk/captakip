@@ -59,3 +59,9 @@ def acik_uyari_sayisi(program):
     seviye = "KRITIK" if "KRITIK" in uyarilar else "UYARI" if "UYARI" in uyarilar else \
         "BILGI" if uyarilar else ""
     return {"sayi": len(uyarilar), "seviye": seviye}
+
+
+@register.filter
+def tr_buyuk(metin):
+    """Türkçe büyük harf: i → İ, ı → I (Python'un upper() işlemi i'yi I yapar)."""
+    return str(metin or "").replace("i", "İ").replace("ı", "I").upper()

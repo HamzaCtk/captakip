@@ -1,0 +1,28 @@
+{% load static %}<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block baslik %}{% endblock %} · {{ ogrenci.ogrenci_no }}</title>
+  <link rel="stylesheet" href="{% static 'css/yazdir.css' %}">
+  <script src="{% static 'js/yazdir.js' %}" defer></script>
+</head>
+<body>
+  <div class="arac-cubugu">
+    <a href="{% url 'ogrenci_karti' ogrenci.ogrenci_no %}">← Öğrenci kartına dön</a>
+    {% block arac %}{% endblock %}
+    <button id="yazdir" type="button">Yazdır / PDF olarak kaydet</button>
+  </div>
+  <main class="sayfa">
+    <header class="form-baslik">
+      <p class="kurum">SELÇUK ÜNİVERSİTESİ</p>
+      <h1>{% block form_adi %}{% endblock %}</h1>
+    </header>
+    {% block icerik %}{% endblock %}
+    <footer class="form-alt">
+      ÇAP / YDP Takip Sistemi çıktısıdır · {{ bugun|date:"d.m.Y" }} · Hazırlayan: {{ hazirlayan.get_full_name|default:hazirlayan.username }}
+      {% block alt_not %}{% endblock %}
+    </footer>
+  </main>
+</body>
+</html>

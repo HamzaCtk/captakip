@@ -45,6 +45,10 @@ class KuralSurumu(DegistirilemezModel):
         """{anahtar: çözülmüş değer} sözlüğü."""
         return {p.anahtar: coz(p.anahtar, p.deger) for p in self.parametreler.all()}
 
+    def dayanaklar(self):
+        """{anahtar: yönerge maddesi} sözlüğü (madde bu sürümle birlikte saklanır)."""
+        return {p.anahtar: p.dayanak or "" for p in self.parametreler.all()}
+
     def kapat(self, tarih):
         """Yalnızca geçerlilik bitişi işlenebilir (değerler değişmez)."""
         self.yururluk_bitis = tarih
@@ -67,6 +71,11 @@ class KuralParametresi(DegistirilemezModel):
     surum = models.ForeignKey(KuralSurumu, on_delete=models.PROTECT, related_name="parametreler")
     anahtar = models.CharField(max_length=40)
     deger = models.CharField(max_length=300, blank=True)
+    # Değerin dayandığı yönerge maddesi. Değerle birlikte sürüme bağlı saklanır;
+    # yönerge değişince yeni sürümde yeni madde girilir. (Sütun eski kayıtlarda
+    # boş olabileceği için null=True: SQLite'ta tablo yeniden kurulmadan eklenir
+    # ve değiştirilemezlik tetikleyicileri korunur.)
+    dayanak = models.CharField("Yönerge maddesi", max_length=300, null=True, blank=True)
 
     class Meta:
         verbose_name = "Kural parametresi"

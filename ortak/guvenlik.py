@@ -22,6 +22,14 @@ class GuvenlikBasliklariMiddleware:
 
     def __call__(self, request):
         cevap = self.get_response(request)
+        if cevap.status_code == 405 and not cevap.content:
+            # Django'nun boş 405 yanıtı yerine Türkçe "izin verilmeyen istek" sayfası
+            from django.template.loader import render_to_string
+            izinli = cevap.get("Allow", "")
+            cevap.content = render_to_string("405.html", request=request)
+            cevap["Content-Type"] = "text/html; charset=utf-8"
+            if izinli:
+                cevap["Allow"] = izinli
         # Dosya indirmeleri kendi (daha sıkı) CSP'sini koyar; ona dokunulmaz
         cevap.headers.setdefault("Content-Security-Policy", CSP)
         cevap.headers.setdefault("Permissions-Policy", IZINLER)

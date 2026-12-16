@@ -211,5 +211,10 @@ LOGGING = {
 }
 
 # --- Not sistemi -------------------------------------------------------------
-# Geçer kabul edilen harf notları. 6. adımda kural ayarlarına taşınacaktır.
+# Geçer harf notları kural sürümünden okunur (Kural ayarları). Bu liste yalnızca
+# yürürlükte hiçbir kural sürümü yokken kullanılan yedektir.
 GECER_HARF_NOTLARI = ["AA", "BA", "BB", "CB", "CC", "DC", "DD"]
+
+# ÇAP/YDP programını yürüten birim (form çıktılarında kullanılır)
+PROGRAM_FAKULTESI = "Teknoloji Fakültesi"
+PROGRAM_BOLUMU = "Bilgisayar Mühendisliği"

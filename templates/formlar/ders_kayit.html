@@ -1,0 +1,36 @@
+{% extends "formlar/_temel.html" %}
+{% block baslik %}{% if cap %}Çift Anadal{% else %}Yan Dal{% endif %} Ders Kayıt Formu{% endblock %}
+{% block arac %}
+  {% if donemler %}
+  <form method="get" class="donem-sec">
+    <label for="donem">Dönem</label>
+    <select id="donem" name="donem">{% for d in donemler %}<option value="{{ d.pk }}" {% if d == secili %}selected{% endif %}>{{ d }}</option>{% endfor %}</select>
+    <button type="submit">Göster</button>
+  </form>
+  {% endif %}
+{% endblock %}
+{% block form_adi %}{% if cap %}ÇİFT ANADAL{% else %}YAN DAL{% endif %} DERS KAYIT FORMU{% endblock %}
+{% block icerik %}
+{% include "formlar/_kimlik.html" %}
+<table class="kimlik">
+  <tr><th>Öğretim Yılı ve Dönemi</th><td>{% if secili %}{{ secili.yil }} {{ secili.get_donem_display }}{% else %}—{% endif %}</td><th>Tarih</th><td>{{ bugun|date:"d.m.Y" }}</td></tr>
+</table>
+{% if bekleyen_var %}<p class="uyari-not">Bu dönemde koordinatör onayı bekleyen ders kaydı var; onaylanmadan imzaya sunmayın. (Bekleyenler * ile işaretli.)</p>{% endif %}
+<table class="liste">
+  <thead><tr><th>Ders Kodu</th><th>Kredisi (AKTS)</th><th>Ders Adı</th></tr></thead>
+  <tbody>
+  {% for d in denemeler %}
+    <tr><td>{{ d.ogrenci_dersi.ders.kod }}</td><td class="sayi">{{ d.ogrenci_dersi.akts }}</td><td>{{ d.ogrenci_dersi.ders.ad }}{% if d.onay_durumu == "BEKLIYOR" %} *{% endif %}</td></tr>
+  {% empty %}
+    <tr><td colspan="3" class="bos">{% if secili %}Bu dönem için ders kaydı yok.{% else %}Henüz hiçbir dönem için ders kaydı girilmedi.{% endif %}</td></tr>
+  {% endfor %}
+  {% for _ in bos_satir %}<tr class="bos-satir"><td></td><td></td><td></td></tr>{% endfor %}
+  </tbody>
+  <tfoot><tr><th>Toplam</th><th class="sayi">{{ toplam_akts }}</th><th></th></tr></tfoot>
+</table>
+<table class="imza">
+  <tr><th>Öğrenci</th><th>{% if cap %}Anadal{% else %}Ana Dal{% endif %} Danışmanı</th><th>{% if cap %}Çift Anadal{% else %}Yan Dal{% endif %} Koordinatörü</th></tr>
+  <tr><td>İmza</td><td>İmza</td><td>İmza</td></tr>
+</table>
+<p class="not">Not: Bu form üç nüsha olarak düzenlenecek; bir tanesi öğrenci, bir tanesi {% if cap %}çift anadal{% else %}yan dal{% endif %} programının bulunduğu fakülte öğrenci işleri, bir tanesi de {% if cap %}çift anadal{% else %}yan dal{% endif %} koordinatörlüğü tarafından saklanacaktır.</p>
+{% endblock %}
