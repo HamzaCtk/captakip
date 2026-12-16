@@ -75,7 +75,7 @@ class FormCiktisiTestleri(Temel):
         self.assertContains(r, "ÇİFT ANADAL DERS KAYIT FORMU")
         self.assertContains(r, "3301156")
         self.assertContains(r, "Elektrik-Elektronik Mühendisliği")
-        self.assertContains(r, "js/yazdir.js")  # yazdır düğmesi ayrı betik dosyasıyla (CSP)
+        self.assertContains(r, "js/yazdir.")  # yazdır düğmesi ayrı betik dosyasıyla (CSP); imajda ad sürüm ekli
 
     def test_protokol_formu_dipnotlari_numaralar(self):
         self.giris(self.koord)

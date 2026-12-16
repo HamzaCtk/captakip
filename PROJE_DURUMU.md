@@ -176,6 +176,12 @@ Hocanın "ara sınavda gördüğüm genel eksikler" listesine göre:
   çelişkiler, testler, güvenlik). README güncel. Testler: 225 (yeni: `kurallar/tests_madde.py`, `denetim/tests.py`).
 - **Yönerge çelişkileri** (hocaya bildirilecek): Tasarım açıklaması bölüm 4.4.
 
+## Docker (Aralık 2026)
+- `Dockerfile`, `docker-compose.yml` (uygulama + PostgreSQL 16), `docker/baslat.sh`, `.dockerignore`, `ornek.env`.
+- README → "Docker ile çalıştırma": kurulum, testler, temiz ortam testi, sorunlar.
+- Açılış betiği: DB bekle → migrate → demo_verisi --bos-ise → kurallari_yenile → gunicorn. Gizli anahtar verilmezse
+  bir kez üretilip kalıcı birimde saklanır. Komut verilirse (ör. test) yalnızca DB'yi bekleyip o komutu çalıştırır.
+
 ## Sıradaki adımlar (yapılacaklar)
 - Değişen dosyaları GitHub'a yüklemek, Render'da "Live" ve üç girişi denemek.
 - Sunum provası (`DEMO_SENARYOSU.md`).

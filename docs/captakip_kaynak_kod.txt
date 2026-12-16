@@ -1,6 +1,35 @@
 ÇAP/YDP Takip Sistemi — tüm kaynak kod (tek dosya). Her dosya '===== yol =====' satırıyla başlar.
 
 
+===== .dockerignore =====
+.git
+.gitignore
+.venv
+venv
+.idea
+.vscode
+**/__pycache__
+**/*.pyc
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+korunan_dosyalar
+korunan_dosyalar_demo
+staticfiles
+.env
+*.bat
+docs/guvenlik/*.html
+docs/captakip_kaynak_kod.txt
+
+===== ornek.env =====
+# İsteğe bağlı: bu dosyayı ".env" adıyla kopyalayıp değerleri değiştirebilirsiniz.
+# docker compose, .env dosyasını kendiliğinden okur. .env dosyası GitHub'a yüklenmez.
+# Boş bırakılan gizli anahtar ilk açılışta otomatik üretilir.
+CAPTAKIP_SECRET_KEY=
+POSTGRES_PASSWORD=captakip-yerel
+CAPTAKIP_DEMO_YONETICI_SIFRESI=Selcuk.Demo.2026
+CAPTAKIP_DEMO_OGRENCI_SIFRESI=Ogrenci.Demo.2026
+
 ===== .gitignore =====
 __pycache__/
 *.pyc
@@ -288,6 +317,59 @@ Evet, hocamızın izin verdiği gibi kullandım. Tasarım kararlarını (servis 
 | "Erişim engellendi" | Yanlış hesapla girilmiş olabilir; çıkış yap, doğru hesapla gir. |
 | Şifre kabul edilmiyor | 5 hatalı denemede hesap 15 dakika kilitlenir (güvenlik özelliği). Yerelde `demo_baslat.bat` ile sıfırla. |
 
+===== Dockerfile =====
+# ÇAP / YDP Takip Sistemi — Docker imajı
+#
+#   docker build -t captakip .
+#   docker run -p 8000:8000 captakip          (tek kapsayıcı, SQLite)
+#   docker compose up --build                 (uygulama + PostgreSQL, önerilen)
+#
+# Ayrıntılar: README.md → "Docker ile çalıştırma"
+FROM python:3.13-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+WORKDIR /app
+
+# Uygulama root olmayan bir kullanıcıyla çalışır
+RUN useradd --create-home --uid 1000 captakip
+
+# Önce yalnızca bağımlılıklar: kod değişince bu katman yeniden kurulmaz
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+
+COPY . .
+
+# Statik dosyalar imaja gömülür (WhiteNoise sunar). Bu adımda veritabanı
+# kullanılmaz; anahtar yalnızca bu komut için geçicidir.
+RUN CAPTAKIP_WHITENOISE=1 CAPTAKIP_DEBUG=0 CAPTAKIP_SECRET_KEY=yalnizca-derleme-adimi \
+        python manage.py collectstatic --noinput -v0 \
+    && mkdir -p /app/veri/dosyalar \
+    && chown -R captakip:captakip /app/veri \
+    && sed -i "s/\r$//" docker/baslat.sh && chmod +x docker/baslat.sh
+
+# Varsayılanlar: hata ayıklama kapalı, WhiteNoise açık.
+# HTTPS bir ters vekil (ör. Render, nginx) üzerinden verilecekse CAPTAKIP_HTTPS=1 verin.
+ENV CAPTAKIP_DEBUG=0 \
+    CAPTAKIP_WHITENOISE=1 \
+    CAPTAKIP_HTTPS=0 \
+    CAPTAKIP_SQLITE=/app/veri/db.sqlite3 \
+    CAPTAKIP_DOSYA_KLASORU=/app/veri/dosyalar \
+    PORT=8000
+
+USER captakip
+VOLUME ["/app/veri"]
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \
+    CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/saglik/', timeout=4).status == 200 else 1)"
+
+ENTRYPOINT ["/app/docker/baslat.sh"]
+CMD ["sunucu"]
+
 ===== KURULUM.md =====
 # ÇAP / YDP Takip Sistemi — Kurulum (Windows)
 
@@ -560,6 +642,12 @@ Hocanın "ara sınavda gördüğüm genel eksikler" listesine göre:
   çelişkiler, testler, güvenlik). README güncel. Testler: 225 (yeni: `kurallar/tests_madde.py`, `denetim/tests.py`).
 - **Yönerge çelişkileri** (hocaya bildirilecek): Tasarım açıklaması bölüm 4.4.
 
+## Docker (Aralık 2026)
+- `Dockerfile`, `docker-compose.yml` (uygulama + PostgreSQL 16), `docker/baslat.sh`, `.dockerignore`, `ornek.env`.
+- README → "Docker ile çalıştırma": kurulum, testler, temiz ortam testi, sorunlar.
+- Açılış betiği: DB bekle → migrate → demo_verisi --bos-ise → kurallari_yenile → gunicorn. Gizli anahtar verilmezse
+  bir kez üretilip kalıcı birimde saklanır. Komut verilirse (ör. test) yalnızca DB'yi bekleyip o komutu çalıştırır.
+
 ## Sıradaki adımlar (yapılacaklar)
 - Değişen dosyaları GitHub'a yüklemek, Render'da "Live" ve üç girişi denemek.
 - Sunum provası (`DEMO_SENARYOSU.md`).
@@ -599,7 +687,7 @@ Selçuk Üniversitesi Teknoloji Fakültesi Bilgisayar Mühendisliği Bölümü'n
 
 ## Teknoloji
 
-Python 3.13 · Django 5.2 · PostgreSQL (canlı, Neon) / SQLite (yerel) · Gunicorn + WhiteNoise · Render
+Python 3.13 · Django 5.2 · PostgreSQL (canlı, Neon) / SQLite (yerel) · Gunicorn + WhiteNoise · Docker · Render
 
 ## Yerelde çalıştırma (Windows)
 
@@ -613,6 +701,92 @@ demo_baslat.bat
 ```
 
 `demo_baslat.bat` ayrı bir demo veritabanı kurar, 9 sentetik öğrenci yükler ve siteyi açar. Testler `testleri_calistir.bat` ile çalışır.
+
+## Docker ile çalıştırma
+
+Proje bir Docker imajı olarak paketlenmiştir. Bilgisayarda Python ya da PostgreSQL kurulu olması gerekmez; yalnızca **Docker** yeterlidir.
+
+| Dosya | Görevi |
+|---|---|
+| `Dockerfile` | Uygulama imajı: Python 3.13-slim, bağımlılıklar, statik dosyalar, root olmayan kullanıcı, sağlık denetimi |
+| `docker-compose.yml` | Uygulama + PostgreSQL 16, kalıcı birimler (veritabanı ve yüklenen dosyalar) |
+| `docker/baslat.sh` | Açılış: veritabanını bekle → `migrate` → demo verisi (yalnızca boşsa) → kuralları yenile → gunicorn |
+| `.dockerignore` | `.git`, sanal ortam, yerel veritabanı ve dosyalar imaja girmez |
+| `ornek.env` | İsteğe bağlı ayarlar (şifreler, gizli anahtar) için örnek |
+
+### 1. Gerekenler
+- **Windows / macOS:** [Docker Desktop](https://www.docker.com/products/docker-desktop/) kurulu ve açık olmalı. Windows'ta kurulum WSL 2'yi ister; kurulumdan sonra bilgisayarı yeniden başlatın.
+- **Linux:** Docker Engine ve Docker Compose eklentisi.
+- Kontrol: `docker --version` ve `docker compose version` komutları sürüm yazmalı.
+
+### 2. Çalıştırma (uygulama + PostgreSQL, önerilen)
+Proje klasöründe bir terminal (Windows'ta PowerShell) açın:
+
+```
+docker compose up --build
+```
+
+- İlk çalıştırmada imajlar indirilir ve oluşturulur (birkaç dakika). Sonraki açılışlar birkaç saniye sürer.
+- Terminalde `ÇAP / YDP Takip Sistemi hazır: http://localhost:8000/` yazınca tarayıcıda **http://localhost:8000** adresini açın.
+- İlk açılışta veritabanı tabloları kurulur ve **sentetik** demo verisi yüklenir. Sonraki açılışlarda veriler korunur, demo verisi yeniden yüklenmez.
+
+| Rol | Kullanıcı adı | Şifre |
+|---|---|---|
+| Koordinatör | `koordinator` | `Selcuk.Demo.2026` |
+| Bölüm başkanı | `baskan` | `Selcuk.Demo.2026` |
+| Öğrenci | öğrenci no (ör. `231101104`) | `Ogrenci.Demo.2026` |
+
+Bu şifreler yalnızca yerel Docker demosu içindir. Değiştirmek için `ornek.env` dosyasını `.env` adıyla kopyalayıp düzenleyin (veritabanı boşken geçerli olur).
+
+### 3. Durdurma ve sıfırlama
+```
+docker compose down          # durdurur, veriler korunur
+docker compose down -v       # durdurur ve veritabanı ile dosyaları SİLER (demo baştan kurulur)
+```
+
+### 4. Otomatik testleri Docker içinde çalıştırma
+```
+docker compose run --rm web python manage.py test
+```
+Testler PostgreSQL kapsayıcısında ayrı bir test veritabanı kurar ve sonunda siler; demo verisine dokunmaz. Beklenen sonuç: `Ran 225 tests ... OK`.
+
+### 5. Yalnızca imaj (tek kapsayıcı, SQLite)
+```
+docker build -t captakip .
+docker run --rm -p 8000:8000 -v captakip_veri:/app/veri captakip
+```
+Veritabanı (SQLite) ve yüklenen dosyalar `captakip_veri` biriminde saklanır.
+
+### 6. Temiz ortamda kurulum ve çalışma testi
+Testler, daha önce hiçbir kurulum yapılmamış bir ortamda (boş birimler, yeni imaj) şu adımlarla yapılır:
+
+```
+docker compose down -v --rmi local     # varsa eski kapsayıcı, birim ve imajı sil
+docker compose build --no-cache        # imajı sıfırdan oluştur
+docker compose up -d                   # arka planda başlat
+docker compose ps                      # web: "healthy", db: "healthy" olmalı
+docker compose logs web                # "Demo verisi hazır" ve "hazır: http://localhost:8000/" görünmeli
+docker compose run --rm web python manage.py test    # "OK" ile bitmeli
+```
+
+Elle kontrol listesi:
+1. http://localhost:8000/saglik/ adresi `ok` döner.
+2. Giriş yapmadan http://localhost:8000/ açılınca giriş sayfasına yönlenir.
+3. `koordinator` ile giriş: ana sayfada uyarılar; **Kurallar**, **İşlem kaydı**, **Onay kuyruğu** açılır.
+4. Öğrenci kartında **Form çıktıları → Ders Kayıt Formu** açılır, sayfa stilleri yüklüdür.
+5. `baskan` ile giriş: sayfalar açılır, değiştirme düğmesi yoktur.
+6. `231101104` ile giriş: kendi kartı açılır; adres çubuğuna `/ogrenciler/231101101/` yazılınca "Erişim engellendi" görünür.
+7. `docker compose restart web` sonrasında aynı kullanıcılarla yeniden giriş yapılabilir (veriler korunur).
+
+Geliştirme sırasında yapılan doğrulama: aynı açılış betiği ve imaj ayarlarıyla, boş bir PostgreSQL 16 veritabanı, sıfırdan kurulmuş bir Python 3.13 ortamı ve root olmayan bir kullanıcıyla çalıştırıldı. Göçler uygulandı, demo verisi yüklendi, sağlık denetimi geçti, üç rolün girişi ve belge indirme çalıştı. Yeniden başlatmada veri ve gizli anahtar korundu. 225 testin hepsi geçti. SQLite ile tek kapsayıcı modu da aynı şekilde denendi.
+
+### Sık karşılaşılan sorunlar
+| Sorun | Çözüm |
+|---|---|
+| `port is already allocated` | 8000 portu başka bir programda (ör. `demo_baslat.bat`). Onu kapatın ya da `docker-compose.yml` içinde `"8001:8000"` yapıp http://localhost:8001 açın. |
+| `Cannot connect to the Docker daemon` | Docker Desktop açık değil; açıp birkaç saniye bekleyin. |
+| Giriş sayfasında "İstek doğrulanamadı" | Adresi `localhost` ya da `127.0.0.1` ile açın. Başka bir adres için `CAPTAKIP_ALLOWED_HOSTS` ayarına ekleyin. |
+| Demo şifresi kabul edilmiyor | 5 hatalı denemede hesap 15 dakika kilitlenir. Baştan kurmak için `docker compose down -v`. |
 
 ## Canlı ortam
 
@@ -4553,7 +4727,7 @@ class FormCiktisiTestleri(Temel):
         self.assertContains(r, "ÇİFT ANADAL DERS KAYIT FORMU")
         self.assertContains(r, "3301156")
         self.assertContains(r, "Elektrik-Elektronik Mühendisliği")
-        self.assertContains(r, "js/yazdir.js")  # yazdır düğmesi ayrı betik dosyasıyla (CSP)
+        self.assertContains(r, "js/yazdir.")  # yazdır düğmesi ayrı betik dosyasıyla (CSP); imajda ad sürüm ekli
 
     def test_protokol_formu_dipnotlari_numaralar(self):
         self.giris(self.koord)
@@ -6547,6 +6721,97 @@ def onay_kuyrugu(request):
     b["belgeler"] = list(Belge.objects.filter(onay_durumu="BEKLIYOR").select_related("ogrenci", "donem"))
     return render(request, "dersler/onay_kuyrugu.html", {"b": b, "geri": reverse("onay_kuyrugu")})
 
+===== docker-compose.yml =====
+# Uygulama + PostgreSQL. Çalıştırma:  docker compose up --build
+# Adres: http://localhost:8000  ·  Giriş bilgileri: README.md → "Docker ile çalıştırma"
+# Sistemde yalnızca sentetik (uydurma) demo verisi bulunur.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: captakip
+      POSTGRES_USER: captakip
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-captakip-yerel}
+    volumes:
+      - pgveri:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U captakip -d captakip"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  web:
+    build: .
+    image: captakip:latest
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://captakip:${POSTGRES_PASSWORD:-captakip-yerel}@db:5432/captakip
+      CAPTAKIP_SECRET_KEY: ${CAPTAKIP_SECRET_KEY:-}
+      CAPTAKIP_ALLOWED_HOSTS: ${CAPTAKIP_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      CAPTAKIP_DEMO_YONETICI_SIFRESI: ${CAPTAKIP_DEMO_YONETICI_SIFRESI:-Selcuk.Demo.2026}
+      CAPTAKIP_DEMO_OGRENCI_SIFRESI: ${CAPTAKIP_DEMO_OGRENCI_SIFRESI:-Ogrenci.Demo.2026}
+    ports:
+      - "8000:8000"
+    volumes:
+      - dosyalar:/app/veri
+    restart: unless-stopped
+
+volumes:
+  pgveri:
+  dosyalar:
+
+===== docker/baslat.sh =====
+#!/bin/sh
+# Kapsayıcı başlangıç betiği.
+#   sunucu (varsayılan): veritabanını bekle → migrate → demo verisi (boşsa)
+#                        → kuralları yenile → gunicorn
+#   başka bir komut   : veritabanını bekle → o komutu çalıştır
+#                        (ör. docker compose run --rm web python manage.py test)
+set -e
+cd /app
+
+# Gizli anahtar verilmediyse bir kez üretilir ve kalıcı birimde saklanır
+if [ -z "$CAPTAKIP_SECRET_KEY" ]; then
+    ANAHTAR_DOSYASI=/app/veri/gizli_anahtar
+    if [ ! -s "$ANAHTAR_DOSYASI" ]; then
+        python -c "import secrets; print(secrets.token_urlsafe(50))" > "$ANAHTAR_DOSYASI"
+        chmod 600 "$ANAHTAR_DOSYASI"
+    fi
+    CAPTAKIP_SECRET_KEY="$(cat "$ANAHTAR_DOSYASI")"
+    export CAPTAKIP_SECRET_KEY
+fi
+
+# PostgreSQL kapsayıcısı hazır olana kadar bekle (SQLite'ta hemen geçer)
+python - <<'PY'
+import os, sys, time
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+import django
+django.setup()
+from django.db import connection
+for deneme in range(60):
+    try:
+        connection.ensure_connection()
+        break
+    except Exception:
+        print("Veritabanı bekleniyor...", flush=True)
+        time.sleep(2)
+else:
+    sys.exit("Veritabanına bağlanılamadı.")
+PY
+
+if [ "$1" != "sunucu" ]; then
+    exec "$@"
+fi
+
+python manage.py migrate --noinput
+python manage.py demo_verisi --bos-ise
+python manage.py kurallari_yenile
+echo "ÇAP / YDP Takip Sistemi hazır: http://localhost:${PORT}/"
+exec gunicorn config.wsgi --bind "0.0.0.0:${PORT}" --workers 2 --threads 4 --timeout 120 --access-logfile -
+
 ===== docs/TASARIM_ACIKLAMASI.md =====
 # ÇAP / YDP Takip Sistemi: Tasarım Açıklaması
 
@@ -6610,6 +6875,7 @@ Ekrandan giriş, CSV aktarımı ve demo verisi **aynı servis fonksiyonlarını*
 - Python 3.13, Django 5.2 (LTS), sunucu tarafında üretilen HTML. Sayfalarda satır içi JavaScript yoktur; yalnızca form çıktılarında "Yazdır" düğmesi için ayrı bir dosya (`static/js/yazdir.js`) vardır.
 - Yerelde SQLite (WAL, IMMEDIATE işlem kipi). Canlıda **PostgreSQL (Neon)**.
 - Canlı ortam: **Render** (gunicorn + WhiteNoise). Her açılışta sırasıyla `migrate`, `demo_verisi --bos-ise` (yalnızca boş veritabanında), `kurallari_yenile` ve gunicorn çalışır. Canlı ortam kendiliğinden algılanır: DEBUG kapanır; HTTPS, HSTS ve güvenli çerezler açılır; gizli anahtar ve şifreler yalnızca ortam değişkeninden okunur.
+- **Docker:** `Dockerfile` (Python 3.13-slim, root olmayan kullanıcı, statik dosyalar imajda, sağlık denetimi) ve `docker-compose.yml` (uygulama + PostgreSQL 16, kalıcı birimler). Açılış betiği `docker/baslat.sh` veritabanını bekler, göçleri uygular, boşsa demo verisini kurar ve gunicorn'u başlatır. Adımlar README'de.
 - Render'ın ücretsiz diski kalıcı olmadığından canlıda yüklenen dosyalar veritabanında saklanır (`ortak/depo.py`, `belgeler.DepolananDosya`; değiştirilemez).
 
 ## 3. Veri modeli
@@ -6771,6 +7037,7 @@ Toplam **225 otomatik test**, SQLite'ta ve PostgreSQL 16'da geçmektedir. Her te
 Ek olarak:
 
 - Canlı ortam PostgreSQL'de ve gunicorn ile benzetildi: eski sürümden yeni sürüme geçiş ve üç rolün girişi denendi.
+- **Temiz ortam (Docker) testi:** imajın açılış betiği ve ayarlarıyla boş PostgreSQL, sıfır Python ortamı ve root olmayan kullanıcı. Göçler, demo verisi, sağlık denetimi, üç rol, belge indirme ve yeniden başlatmada veri kalıcılığı denendi; 225 test kapsayıcı komutuyla geçti. Adımlar README'de "Temiz ortamda kurulum ve çalışma testi" bölümünde.
 - Bütün sayfalar üç rolle masaüstü (1366 px) ve mobil (390 px) genişlikte tarayıcıyla gezildi. Yatay taşma, konsol hatası ve teknik kod kalmadığı denetlendi.
 
 Çalıştırma: `python manage.py test` ya da `testleri_calistir.bat`.

@@ -60,6 +60,7 @@ Ekrandan giriş, CSV aktarımı ve demo verisi **aynı servis fonksiyonlarını*
 - Python 3.13, Django 5.2 (LTS), sunucu tarafında üretilen HTML. Sayfalarda satır içi JavaScript yoktur; yalnızca form çıktılarında "Yazdır" düğmesi için ayrı bir dosya (`static/js/yazdir.js`) vardır.
 - Yerelde SQLite (WAL, IMMEDIATE işlem kipi). Canlıda **PostgreSQL (Neon)**.
 - Canlı ortam: **Render** (gunicorn + WhiteNoise). Her açılışta sırasıyla `migrate`, `demo_verisi --bos-ise` (yalnızca boş veritabanında), `kurallari_yenile` ve gunicorn çalışır. Canlı ortam kendiliğinden algılanır: DEBUG kapanır; HTTPS, HSTS ve güvenli çerezler açılır; gizli anahtar ve şifreler yalnızca ortam değişkeninden okunur.
+- **Docker:** `Dockerfile` (Python 3.13-slim, root olmayan kullanıcı, statik dosyalar imajda, sağlık denetimi) ve `docker-compose.yml` (uygulama + PostgreSQL 16, kalıcı birimler). Açılış betiği `docker/baslat.sh` veritabanını bekler, göçleri uygular, boşsa demo verisini kurar ve gunicorn'u başlatır. Adımlar README'de.
 - Render'ın ücretsiz diski kalıcı olmadığından canlıda yüklenen dosyalar veritabanında saklanır (`ortak/depo.py`, `belgeler.DepolananDosya`; değiştirilemez).
 
 ## 3. Veri modeli
@@ -221,6 +222,7 @@ Toplam **225 otomatik test**, SQLite'ta ve PostgreSQL 16'da geçmektedir. Her te
 Ek olarak:
 
 - Canlı ortam PostgreSQL'de ve gunicorn ile benzetildi: eski sürümden yeni sürüme geçiş ve üç rolün girişi denendi.
+- **Temiz ortam (Docker) testi:** imajın açılış betiği ve ayarlarıyla boş PostgreSQL, sıfır Python ortamı ve root olmayan kullanıcı. Göçler, demo verisi, sağlık denetimi, üç rol, belge indirme ve yeniden başlatmada veri kalıcılığı denendi; 225 test kapsayıcı komutuyla geçti. Adımlar README'de "Temiz ortamda kurulum ve çalışma testi" bölümünde.
 - Bütün sayfalar üç rolle masaüstü (1366 px) ve mobil (390 px) genişlikte tarayıcıyla gezildi. Yatay taşma, konsol hatası ve teknik kod kalmadığı denetlendi.
 
 Çalıştırma: `python manage.py test` ya da `testleri_calistir.bat`.
